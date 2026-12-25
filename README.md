@@ -1,3 +1,5 @@
+<p align="center"><img src="Resources/AppIcon.svg" width="96" height="96" alt="Stickr icon"></p>
+
 # Stickr
 
 Stickr is a private macOS menu bar app for a local WhatsApp sticker library. It reads copies of WhatsApp data, describes stickers through an OpenAI-compatible model, searches them by meaning, and imports rule-based packs through WhatsApp's official sticker-pack flow.
