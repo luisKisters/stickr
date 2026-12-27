@@ -39,11 +39,11 @@ Stickr is a low-resource macOS menu-bar app. Normal sending remains inside Whats
 
 ## Brand Commitments
 
-The product name is Stickr. The approved visual and copy source is `mockup/walkthrough.html`, `mockup/walkthrough.css`, and `mockup/walkthrough.js`. It uses the system font, WhatsApp green, one radius scale, plain sentences, and light and dark appearance.
+The product name is Stickr. The earlier walkthrough in `mockup/` is no longer approved. The new design is in review in `design/mockup-v1/`, see `design/mockup-v1/DECISIONS.md`. It uses the system font, SF Symbols, one green, one radius scale, plain sentences, and light and dark appearance.
 
 ## Evidence on Hand
 
-- The walkthrough contains every required screen and state.
+- `design/current/` shows the app as it is today. `design/mockup-v1/` is the redesign, round 1.
 - `mockup/stickers/` contains 40 test stickers.
 - `tests/search_cases.json` contains measured German and English search cases.
 - The local WhatsApp library and installed test packs provide real integration evidence but are never committed.

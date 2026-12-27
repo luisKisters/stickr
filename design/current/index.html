@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stickr as it is today</title>
+<!-- Base mockup: the real interface files of the app (Resources/Web) with a stub for the Swift bridge.
+     #search opens the search window (660 x 520). #results, #packs, #updates, #settings, #onboarding, #model, #read open the main window (720 x 620).
+     Add &invented to use drawn stickers instead of the ignored local folder. -->
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="../../Resources/Web/app.css">
+<style>
+.lights { position: fixed; z-index: 9; left: 14px; top: 14px; display: flex; gap: 8px; }
+.lights i { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; } .lights i:nth-child(2) { background: #febc2e; } .lights i:nth-child(3) { background: #28c840; }
+</style>
+</head>
+<body>
+<main id="app" aria-live="polite"></main>
+<script src="../mockup-v1/stickers.js"></script>
+<script src="../../mockup/data.js"></script>
+<script>
+const route0 = location.hash.slice(1).split('&')[0] || 'results';
+const invented = location.hash.includes('&invented');
+const src = id => (invented ? window.INVENTED(+id) : `../../mockup/stickers/s${String(id).padStart(2, '0')}.webp`);
+const EMO = { smug: '😏', shocked: '😱', joyful: '🥳', angry: '😡', loving: '🥰', stressed: '😰' };
+const DB = {
+  stickers: window.STICKERS.map(s => ({ id: String(s.id), animated: !!s.a, width: 512, height: 512, byteSize: 48000 + s.id * 700, caption: s.c, textInImage: s.x || '', mood: s.e, tags: s.t, emojis: [EMO[s.e] || '🙂', '😂', '👀'], state: 'read', edited: s.id === 7, model: 'z-ai/glm-5.3-flash', provider: 'Baseten' })),
+  packs: window.PACKS.map(p => ({ name: p.name, rule: p.rule, pins: [], removed: [], members: window.STICKERS.filter(s => s.t.some(t => p.tags.includes(t))).map(s => String(s.id)) })),
+  cost: 0.0037, keyPresent: true, onboardingComplete: true, lastRefreshAdded: 0,
+  updates: [{ name: 'Cats', added: 2, removed: 0, current: false }, { name: 'Reactions', added: 0, removed: 0, current: true }],
+  settings: { baseURL: 'https://openrouter.ai/api/v1', captionModel: 'z-ai/glm-5.3-flash', embedModel: 'baai/bge-m3', routing: 'baseten-first', schedule: 'Every 6 hours', hotkey: 'option+command+s', login: true },
+};
+window.__stickrInitialRoute = route0;
+window.webkit = { messageHandlers: { stickr: { postMessage: async ({ method, params }) => {
+  if (method === 'bootstrap') return JSON.parse(JSON.stringify(DB));
+  // Word match as a stand-in. The first line is a result that the real search gave.
+  if (method === 'search' && /^stress wegen abgabe$/i.test(params.query)) return { items: DB.stickers.filter(s => ['33', '37'].includes(s.id)), fallback: false };
+  if (method === 'search') { const w = params.query.toLowerCase().split(/\s+/); return { items: DB.stickers.filter(s => w.some(x => (s.caption + ' ' + s.textInImage + ' ' + s.tags.join(' ')).toLowerCase().includes(x))).slice(0, 8), fallback: false }; }
+  if (method === 'refreshAll') return { added: 0, updates: DB.updates };
+  if (method === 'scan') return { added: 0, known: 40 };
+  return { ok: true };
+} } } };
+// The app loads stickers through its own stickr:// address. Point them to the local files.
+const put = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+Object.defineProperty(Element.prototype, 'innerHTML', { get: put.get, set(h) { put.set.call(this, String(h).replace(/stickr:\/\/sticker\/(\d+)/g, (_, id) => src(id)).replace(' autofocus', '')); } });
+if (route0 !== 'search') document.body.insertAdjacentHTML('beforeend', '<div class="lights"><i></i><i></i><i></i></div>');
+</script>
+<script src="../../Resources/Web/app.js"></script>
+</body>
+</html>

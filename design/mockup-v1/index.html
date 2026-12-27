@@ -1,0 +1,816 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stickr v1, round 1</title>
+<!-- Stickr redesign, round 1. Built from the designr starter. The app part is on the left, the picker on the right.
+     Stickers come from mockup/stickers/ (ignored by Git). Without that folder, or with "Drawn stickers", stickers.js draws them. -->
+<style>
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; overflow: hidden; background: #08080a; color: #d8d8dc; font: 13px/1.4 -apple-system, system-ui, sans-serif; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; text-align: inherit; padding: 0; }
+input { font: inherit; color: inherit; background: none; border: 0; outline: 0; }
+#root { display: flex; height: 100%; }
+#stage { flex: 1; position: relative; overflow: hidden; }
+.shot #picker { display: none; }
+
+/* ---------- picker (outside the app) ---------- */
+#picker { width: 380px; flex: none; border-left: 1px solid #222; background: #111113; overflow-y: auto; padding: 18px 18px 84px; }
+#picker h1 { font-size: 15px; font-weight: 650; color: #f2f2f4; margin: 0; }
+#picker h2 { font-size: 10.5px; text-transform: uppercase; letter-spacing: .07em; color: #6c6c74; font-weight: 600; margin: 22px 0 8px; }
+#picker .lede { color: #8a8a92; font-size: 12px; margin: 4px 0 14px; }
+.pk-btn { padding: 5px 9px; border-radius: 7px; background: #1b1b1f; color: #b4b4bb; font-size: 12px; border: 1px solid #26262b; }
+.pk-btn:hover { background: #222227; color: #eee; }
+.pk-btn.on { background: #ececf0; color: #111; border-color: #ececf0; }
+.pk-scenes { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.pk-notes { padding: 10px 12px; border-radius: 9px; background: #17171a; border: 1px solid #222226; color: #a6a6ae; font-size: 12px; }
+.pk-notes ul { margin: 0; padding-left: 15px; }
+.pk-ba { display: flex; gap: 4px; align-items: center; margin-bottom: 10px; }
+.pk-ba span { color: #6c6c74; font-size: 11px; margin-left: 4px; }
+.pk-tog { display: flex; gap: 8px; align-items: center; color: #a6a6ae; font-size: 12px; margin-top: 6px; }
+.pk-tog i { width: 24px; height: 14px; border-radius: 7px; background: #2a2a30; position: relative; flex: none; }
+.pk-tog i::after { content: ""; position: absolute; left: 2px; top: 2px; width: 10px; height: 10px; border-radius: 50%; background: #8a8a92; transition: transform .15s; }
+.pk-tog.on i { background: #ececf0; } .pk-tog.on i::after { transform: translateX(10px); background: #111; }
+.pk-audit { margin-top: 8px; color: #8a8a92; font-size: 11.5px; }
+.pk-audit b { color: #eee; }
+.pk-dec { margin-bottom: 14px; }
+.pk-dec > b { color: #f2f2f4; font-size: 12.5px; }
+.pk-dec p { color: #8a8a92; font-size: 12px; margin: 3px 0 6px; }
+.pk-new { color: #a6a6ae; font-size: 12px; margin: 3px 0 6px; }
+.pk-new q { color: #e6e6ea; }
+.pk-opt { display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 8px; border-radius: 7px; color: #b4b4bb; font-size: 12px; }
+.pk-opt:hover { background: #1b1b1f; color: #eee; }
+.pk-opt.on { color: #f4f4f6; background: #1d1d22; }
+.pk-opt .r { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid #4a4a52; flex: none; }
+.pk-opt.on .r { border-color: #f4f4f6; background: radial-gradient(#f4f4f6 0 2.5px, transparent 3px); }
+.pk-opt .end { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+.pk-opt .rec, .pk-opt .lk { font-size: 10.5px; color: #6c6c74; }
+.pk-opt .hq { width: 16px; height: 16px; border-radius: 50%; border: 1px solid #3a3a42; color: #8a8a92; font-size: 10px; display: inline-grid; place-items: center; position: relative; }
+.pk-opt .hq:hover::after { content: attr(data-help); position: absolute; right: -4px; top: 22px; width: 270px; padding: 8px 10px; border-radius: 8px; background: #26262c; border: 1px solid #3a3a42; color: #e6e6ea; font-size: 11.5px; line-height: 1.45; white-space: normal; z-index: 10; }
+.pk-lock { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; padding: 3px 0; color: #8a8a92; }
+.pk-lock b { font-weight: 500; color: #c4c4cb; }
+.pk-foot { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 22px; }
+/* Agentation toolbar: bottom right of the app, not over the picker. */
+.agt-host { right: 396px !important; bottom: 16px !important; }
+#picker .read { color: #a6a6ae; font-size: 12px; margin: -6px 0 14px; padding-left: 10px; border-left: 2px solid #2a2a30; }
+#picks { margin-top: 10px; width: 100%; height: 150px; background: #141417; color: #bdbdc4; border: 1px solid #25252a; border-radius: 8px; padding: 8px; font: 11px/1.45 ui-monospace, Menlo, monospace; resize: vertical; }
+
+/* ---------- preview: crossfade, short glow, alignment guides ---------- */
+.ghost { pointer-events: none; z-index: 140; transition: opacity 140ms ease; }
+.pvhl { animation: pvpulse 900ms ease-out forwards; }
+@keyframes pvpulse { 0% { box-shadow: 0 0 0 0 rgba(90,160,255,.9), 0 0 0 1.5px rgba(90,160,255,.9); } 60% { box-shadow: 0 0 0 8px rgba(90,160,255,0), 0 0 0 1.5px rgba(90,160,255,.9); } 100% { box-shadow: 0 0 0 8px rgba(90,160,255,0), 0 0 0 1.5px transparent; } }
+#guides { position: absolute; inset: 0; pointer-events: none; z-index: 150; }
+#guides .gv { position: absolute; width: 0; border-left: 1px solid rgba(64, 214, 120, .55); }
+#guides .gv.r { border-left-color: rgba(90, 160, 255, .55); }
+#guides .gv span { position: absolute; top: 2px; left: 2px; font: 9px ui-monospace, Menlo, monospace; color: rgba(64, 214, 120, .95); background: rgba(0,0,0,.6); padding: 0 2px; }
+#guides .bx { position: absolute; outline: 1px solid rgba(255, 70, 90, .95); background: rgba(255, 70, 90, .12); }
+#guides .bx span { position: absolute; top: -12px; left: 0; font: 9px ui-monospace, Menlo, monospace; color: #fff; background: rgba(220, 40, 60, .9); padding: 0 3px; white-space: nowrap; }
+#guides .ol { position: absolute; outline: 1px dashed rgba(255, 255, 255, .14); }
+#guides .legend { position: absolute; left: 12px; bottom: 12px; padding: 8px 10px; border-radius: 8px; background: rgba(10,10,12,.88); border: 1px solid rgba(255,255,255,.12); font: 11px/1.5 -apple-system, system-ui; color: #ddd; }
+
+/* ================= the app ================= */
+/* Tokens. Every value in the app CSS below is a token. */
+.desk {
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  --fs-s: 11px; --fs: 13px; --fs-l: 15px; --fs-xl: 22px;
+  --fg: rgba(0,0,0,.86); --fg2: rgba(0,0,0,.58); --icon: rgba(0,0,0,.52);
+  --win: #ffffff; --side: #f3f3f3; --panel: rgba(250,250,250,.8); --blur: blur(36px) saturate(1.7); --pop: #ffffff;
+  --hover: rgba(0,0,0,.05); --on: rgba(0,0,0,.09); --field: rgba(0,0,0,.055); --hair: rgba(0,0,0,.1); --edge: rgba(0,0,0,.14);
+  --acc: #007a5a; --onacc: #fff; --ring: #0a9c74; --bad: #b3261e;
+  --sh-win: 0 24px 60px rgba(0,0,0,.26), 0 2px 8px rgba(0,0,0,.12); --sh-pop: 0 14px 38px rgba(0,0,0,.2), 0 1px 4px rgba(0,0,0,.1);
+  --r-win: 18px; --r-in: 10px; --r-ctl: 8px; --r-panel: 20px; --h: 28px; --gut: 20px;
+  --wall: #93a69f; --bar: rgba(255,255,255,.5);
+  --wa-bg: #ffffff; --wa-list: #ffffff; --wa-chat: #efeae2; --wa-in: #ffffff; --wa-out: #d9fdd3; --wa-field: #f0f2f5; --wa-fg: #111b21; --wa-fg2: #667781; --wa-hair: #e9edef; --wa-on: #f0f2f5; --wa-green: #1fa855;
+}
+.desk.dk {
+  --fg: rgba(255,255,255,.92); --fg2: rgba(255,255,255,.6); --icon: rgba(255,255,255,.6);
+  --win: #1c1c1c; --side: #262626; --panel: rgba(38,38,38,.8); --pop: #2a2a2a;
+  --hover: rgba(255,255,255,.07); --on: rgba(255,255,255,.13); --field: rgba(255,255,255,.08); --hair: rgba(255,255,255,.1); --edge: rgba(255,255,255,.16);
+  --acc: #0fa37b; --onacc: #04130e; --ring: #14b88b; --bad: #ff8a80;
+  --sh-win: 0 24px 60px rgba(0,0,0,.55), 0 2px 8px rgba(0,0,0,.3); --sh-pop: 0 14px 38px rgba(0,0,0,.5), 0 1px 4px rgba(0,0,0,.3);
+  --wall: #2b3330; --bar: rgba(0,0,0,.35);
+  --wa-bg: #111b21; --wa-list: #111b21; --wa-chat: #0b141a; --wa-in: #202c33; --wa-out: #005c4b; --wa-field: #2a3942; --wa-fg: #e9edef; --wa-fg2: #8696a0; --wa-hair: #222d34; --wa-on: #2a3942; --wa-green: #21c063;
+}
+/* Look: solid */
+.desk.look-solid { --panel: #ffffff; --blur: none; --r-win: 12px; --r-panel: 14px; --r-in: 6px; --r-ctl: 6px; --acc: #1f1f1f; --onacc: #fff; --ring: #1f1f1f; }
+.desk.look-solid.dk { --panel: #1c1c1c; --acc: #f0f0f0; --onacc: #111; --ring: #f0f0f0; }
+/* Look: the finder is always dark */
+.desk.look-ink .dark-part { --fg: rgba(255,255,255,.94); --fg2: rgba(255,255,255,.62); --icon: rgba(255,255,255,.62); --panel: #191919; --blur: none; --hover: rgba(255,255,255,.08); --on: rgba(255,255,255,.15); --field: rgba(255,255,255,.09); --hair: rgba(255,255,255,.1); --edge: rgba(255,255,255,.14); --acc: #25d694; --onacc: #04130e; --ring: #25d694; --sh-pop: 0 18px 46px rgba(0,0,0,.42), 0 1px 4px rgba(0,0,0,.2); }
+
+.desk { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; background: var(--wall); color: var(--fg); font: var(--fs)/1.38 var(--font); -webkit-font-smoothing: antialiased; user-select: none; }
+.desk button { cursor: default; }
+.desk input, .desk textarea { user-select: text; padding: 0; margin: 0; }
+.desk input::placeholder, .desk textarea::placeholder { color: var(--fg2); opacity: 1; }
+.desk :focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+.desk input:focus-visible, .desk textarea:focus-visible { outline: none; }
+.ic { display: inline-block; flex: none; background: var(--icon); -webkit-mask: var(--m) center/contain no-repeat; mask: var(--m) center/contain no-repeat; }
+.st { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: 6px; -webkit-user-drag: none; }
+
+/* ---- the Mac around it ---- */
+.mbar { position: absolute; inset: 0 0 auto; height: 28px; padding: 0 16px; display: flex; align-items: center; gap: 18px; background: var(--bar); color: var(--fg); z-index: 40; }
+.mbar .r { margin-left: auto; display: flex; align-items: center; gap: 14px; }
+.mbar .ic { background: var(--fg); }
+.mbar .tray { height: 22px; padding: 0 7px; margin: 0 -7px; border-radius: 6px; display: grid; place-items: center; }
+.mbar .tray:hover, .mbar .tray.on { background: var(--on); }
+.lights { display: flex; gap: 8px; } .lights button { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; } .lights button + button { background: #febc2e; } .lights button + button + button { background: #28c840; }
+.wa { position: absolute; left: 50%; top: 52px; bottom: 28px; width: 1180px; margin-left: -590px; display: flex; border-radius: 16px; background: var(--wa-bg); color: var(--wa-fg); box-shadow: var(--sh-win); z-index: 1; }
+.wa-l { width: 320px; flex: none; background: var(--wa-list); border-right: 1px solid var(--wa-hair); border-radius: 16px 0 0 16px; padding: 18px 10px; display: flex; flex-direction: column; gap: 2px; }
+.wa-l h3 { font-size: 20px; font-weight: 700; margin: 16px 10px 10px; }
+.wa-c { display: flex; gap: 12px; align-items: center; width: 100%; padding: 9px 10px; border-radius: 10px; }
+.wa-c:hover, .wa-c.on { background: var(--wa-on); }
+.wa-c > span:not(.av) { min-width: 0; flex: 1; display: grid; grid-template-columns: 1fr auto; }
+.wa-c b { font-weight: 550; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .wa-c small { color: var(--wa-fg2); font-size: 12px; } .wa-c p { margin: 1px 0 0; grid-column: 1 / 3; color: var(--wa-fg2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.av { width: 40px; height: 40px; border-radius: 50%; background: var(--av); display: grid; place-items: center; flex: none; } .av .ic { background: #fff; opacity: .92; }
+.wa-r { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--wa-chat); border-radius: 0 16px 16px 0; position: relative; }
+.wa-h { display: flex; align-items: center; gap: 12px; height: 58px; padding: 0 18px; background: var(--wa-bg); border-radius: 0 16px 0 0; font-size: 14px; font-weight: 550; flex: none; }
+.wa-h .av { width: 36px; height: 36px; } .wa-h .r .ic { background: var(--wa-fg2); } .wa-h .r { margin-left: auto; display: flex; gap: 22px; }
+.wa-m { flex: 1; min-height: 0; padding: 16px 48px; display: flex; flex-direction: column; justify-content: flex-end; gap: 5px; overflow: hidden; }
+.msg { align-self: flex-start; max-width: 62%; padding: 6px 10px 7px; border-radius: 9px; background: var(--wa-in); font-size: 14px; } .msg.me { align-self: flex-end; background: var(--wa-out); }
+.msg.s { padding: 4px 0; background: none; } .msg.s img { width: 150px; height: 150px; } .msg small { float: right; margin: 5px 0 -3px 12px; font-size: 11px; color: var(--wa-fg2); } .msg.s small { float: none; display: block; text-align: right; margin: 2px 4px 0; }
+.wa-f { display: flex; align-items: flex-end; gap: 14px; padding: 10px 18px 14px; background: var(--wa-bg); border-radius: 0 0 16px 0; flex: none; }
+.wa-f > .ic { background: var(--wa-fg2); margin-bottom: 10px; }
+.wa-i { flex: 1; min-width: 0; min-height: 38px; border-radius: 19px; background: var(--wa-field); padding: 0 16px; }
+.wa-i input { width: 100%; height: 38px; font-size: 14px; color: var(--wa-fg); } .desk .wa-i input::placeholder { color: var(--wa-fg2); }
+.wa-i .draft { position: relative; display: inline-block; width: 104px; height: 104px; margin: 14px 0 2px; } .wa-i .draft img { width: 100%; height: 100%; }
+.wa-i .draft button { position: absolute; right: -10px; top: -8px; width: 20px; height: 20px; border-radius: 50%; background: var(--wa-fg2); display: grid; place-items: center; } .wa-i .draft .ic { background: var(--wa-field); }
+.wa-send { width: 38px; height: 38px; border-radius: 50%; background: var(--wa-green); display: grid; place-items: center; flex: none; } .wa-send .ic { background: #fff; }
+.note { position: absolute; right: 14px; top: 40px; z-index: 60; padding: 11px 16px; border-radius: 16px; background: var(--panel); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--sh-pop), 0 0 0 .5px var(--edge); display: flex; align-items: center; gap: 10px; } .note img { width: 32px; height: 32px; }
+.menu { position: absolute; z-index: 60; right: 92px; top: 30px; width: 232px; padding: 5px; border-radius: 12px; background: var(--panel); -webkit-backdrop-filter: blur(36px); backdrop-filter: blur(36px); box-shadow: var(--sh-pop), 0 0 0 .5px var(--edge); }
+.menu button { display: flex; width: 100%; height: 26px; align-items: center; padding: 0 9px; border-radius: 7px; } .menu button:hover { background: var(--acc); color: var(--onacc); } .menu button span { margin-left: auto; color: var(--fg2); } .menu button:hover span { color: inherit; } .menu hr { border: 0; border-top: 1px solid var(--hair); margin: 5px 9px; }
+
+/* ---- the finder ---- */
+.fi { --t: 84px; --big: 176px; position: absolute; z-index: 30; padding: 10px; border-radius: var(--r-panel); background: var(--panel); color: var(--fg); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--sh-pop), 0 0 0 .5px var(--edge); width: calc(var(--big) + 12px + 3 * var(--t) + 16px + 20px); display: flex; flex-direction: column; gap: 10px; }
+.fi.at-chat { right: 48px; bottom: calc(100% + 10px); transform-origin: 90% 100%; }
+.fi.at-centre { --t: 104px; --big: 216px; left: 50%; top: 190px; transform: translateX(-50%); }
+.fi.in { animation: fin 150ms cubic-bezier(.2,.9,.3,1); } @keyframes fin { from { opacity: 0; scale: .97; } }
+.fi-q { display: flex; align-items: center; gap: 9px; height: 32px; padding-left: 6px; } .fi-q input { flex: 1; min-width: 0; font-size: var(--fs-l); height: 32px; }
+.at-centre .fi-q input { font-size: var(--fs-l); }
+.go { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px; border-radius: var(--r-in); background: var(--acc); color: var(--onacc); font-weight: 600; flex: none; white-space: nowrap; } .go .ic { background: var(--onacc); } .go:active { transform: scale(.98); } .go[disabled] { background: var(--field); color: var(--fg2); } .go[disabled] .ic { background: var(--fg2); }
+.hint { display: flex; align-items: center; gap: 6px; color: var(--fg2); flex: 1; }
+.hero { display: grid; grid-template-columns: var(--big) 1fr; gap: 12px; } .hero .big { width: var(--big); height: var(--big); padding: 6px; border-radius: var(--r-in); background: var(--field); }
+.tiles { display: grid; grid-template-columns: repeat(3, var(--t)); gap: 8px; align-content: start; }
+.strip .tiles, .grid10 .tiles { grid-template-columns: repeat(5, 1fr); } .strip .tl, .grid10 .tl { width: 100%; aspect-ratio: 1; height: auto; }
+.tl { width: var(--t); height: var(--t); padding: 5px; border-radius: var(--r-in); position: relative; } .tl:hover { background: var(--hover); } .tl.sel { background: var(--on); box-shadow: inset 0 0 0 2px var(--ring); }
+.rows { display: flex; flex-direction: column; gap: 2px; } .rw { display: flex; align-items: center; gap: 12px; height: 54px; padding: 0 10px 0 4px; border-radius: var(--r-in); } .rw img { width: 46px; height: 46px; } .rw span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .rw:hover { background: var(--hover); } .rw.sel { background: var(--on); }
+.words { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; } .chip { height: var(--h); padding: 0 11px; border-radius: var(--r-ctl); background: var(--field); } .chip:hover { background: var(--on); }
+.say { display: flex; align-items: center; gap: 7px; color: var(--fg2); padding-left: 6px; }
+
+/* ---- the library window ---- */
+.win { position: absolute; z-index: 20; left: 50%; top: 50%; width: 1060px; height: 690px; margin: -331px 0 0 -530px; border-radius: var(--r-win); background: var(--win); box-shadow: var(--sh-win), 0 0 0 .5px var(--edge); display: flex; overflow: hidden; }
+.win.small { width: 480px; height: auto; margin: -240px 0 0 -240px; flex-direction: column; }
+.sb { width: 208px; flex: none; margin: 8px 0 8px 8px; padding: 12px 8px 8px; border-radius: var(--r-in); background: var(--side); display: flex; flex-direction: column; gap: 1px; }
+.look-solid .sb { margin: 0; border-radius: 0; padding: 14px 8px 8px; border-right: 1px solid var(--hair); }
+.sb .lights { padding: 0 8px 14px; } .sb h4 { display: flex; align-items: center; height: var(--h); margin: 10px 0 0; padding: 0 4px 0 8px; font-size: var(--fs); font-weight: 400; color: var(--fg2); } .sb h4 button { margin-left: auto; }
+.nv { display: flex; align-items: center; gap: 9px; width: 100%; height: 30px; padding: 0 8px; border-radius: var(--r-ctl); } .nv:hover { background: var(--hover); } .nv.on { background: var(--on); } .nv.drop { box-shadow: inset 0 0 0 2px var(--ring); }
+.nv i.c { width: 20px; height: 20px; flex: none; display: grid; place-items: center; } .nv img { border-radius: 3px; } .nv em { margin-left: auto; font-style: normal; font-size: var(--fs-s); color: var(--acc); font-weight: 600; } .nv.end { margin-top: auto; } .dk .nv em { color: var(--ring); }
+.ib { width: 24px; height: 24px; border-radius: 6px; display: inline-grid; place-items: center; flex: none; } .ib:hover { background: var(--on); }
+.mn { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
+.tb { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 var(--gut); flex: none; } .tb h2, .tb .ttl { font-size: var(--fs-l); font-weight: 600; margin: 0; } .tb .ttl { width: 260px; height: var(--h); border-radius: var(--r-ctl); } .tb .ttl:hover, .tb .ttl:focus { background: var(--field); box-shadow: -8px 0 0 var(--field); } .tb .sp { flex: 1; }
+.sf { display: flex; align-items: center; gap: 7px; height: var(--h); padding: 0 9px; border-radius: var(--r-ctl); background: var(--field); width: 230px; } .sf input { flex: 1; min-width: 0; height: 100%; } .sf.wide { width: auto; margin: 0 var(--gut) 8px; height: 36px; padding: 0 11px; flex: none; } .sf.wide input { font-size: var(--fs-l); }
+.bt { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: var(--h); padding: 0 12px; border-radius: var(--r-ctl); background: var(--field); font-weight: 500; white-space: nowrap; flex: none; } .bt:hover { background: var(--on); } .bt.p { background: var(--acc); color: var(--onacc); font-weight: 600; } .bt.p .ic { background: var(--onacc); } .bt:active { transform: scale(.98); } .bt[disabled] { background: none; color: var(--fg2); padding: 0; } .bt.p[disabled] { background: var(--field); color: var(--fg2); padding: 0 12px; }
+.sc { flex: 1; min-height: 0; overflow-y: auto; padding: 4px calc(var(--gut) - 8px) 20px; scrollbar-width: thin; scrollbar-color: var(--on) transparent; }
+.gr { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); } .gt { aspect-ratio: 1; padding: 8px; border-radius: var(--r-in); position: relative; } .gt:hover { background: var(--hover); } .gt.sel { background: var(--on); box-shadow: inset 0 0 0 2px var(--ring); } .gt.off img { opacity: .28; }
+.gt .x { position: absolute; right: 4px; top: 4px; width: 22px; height: 22px; border-radius: 50%; background: var(--pop); box-shadow: 0 1px 4px rgba(0,0,0,.25); display: none; place-items: center; } .gt:hover .x, .gt .x.on { display: grid; } .gt .x.on { background: var(--ring); } .gt .x.on .ic { background: var(--win); }
+.gr.fade .gt { animation: gfade .35s backwards; animation-delay: calc(var(--n) * 28ms); } @keyframes gfade { from { opacity: 0; scale: .9; } }
+.h3 { display: flex; align-items: center; gap: 4px; font-size: var(--fs); font-weight: 600; margin: 18px 8px 4px; height: var(--h); } .h3:first-child { margin-top: 0; } .h3 .bt { margin-left: auto; font-weight: 500; } button.h3:hover { color: var(--acc); }
+.none { margin: 40px 8px; color: var(--fg2); }
+.tabs { display: flex; gap: 2px; padding: 0 calc(var(--gut) - 8px) 8px; flex: none; } .tab { width: 82px; padding: 6px 4px 5px; border-radius: var(--r-in); display: flex; flex-direction: column; align-items: center; gap: 4px; position: relative; } .tab i.c { width: 36px; height: 36px; display: grid; place-items: center; } .tab span { font-size: var(--fs-s); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .tab:hover { background: var(--hover); } .tab.on { background: var(--on); } .tab.drop { box-shadow: inset 0 0 0 2px var(--ring); } .tab em { position: absolute; right: 16px; top: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--ring); }
+.shelf { display: grid; grid-template-columns: repeat(8, 1fr); }
+.sg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 4px 8px; } .sgc { border-radius: 14px; background: var(--field); padding: 16px; display: flex; flex-direction: column; gap: 12px; } .sgc:hover { background: var(--on); } .sgc .fan { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } .sgc .fan img { aspect-ratio: 1; height: auto; } .sgc b { font-weight: 600; display: flex; } .sgc b span { margin-left: auto; color: var(--fg2); font-weight: 400; }
+
+/* ---- one sticker ---- */
+.dt { display: flex; flex-direction: column; gap: 12px; } .dt .pic { height: 168px; } .dt textarea { width: 100%; border: 0; resize: none; background: var(--field); border-radius: var(--r-ctl); padding: 8px 10px; font: inherit; color: inherit; outline: 0; height: 56px; }
+.dt .pk { display: flex; flex-wrap: wrap; gap: 6px; } .chip.on { background: var(--acc); color: var(--onacc); } .dt .act { display: flex; gap: 8px; } .dt .act .bt { flex: 1; }
+.popv { position: absolute; z-index: 25; width: 264px; padding: 14px; border-radius: 16px; background: var(--pop); box-shadow: var(--sh-pop), 0 0 0 .5px var(--edge); }
+.insp { width: 264px; flex: none; padding: 16px var(--gut) 16px 16px; border-left: 1px solid var(--hair); overflow-y: auto; } .insp .pic { height: 212px; } .insp .cl { align-self: flex-end; margin: -4px -4px -8px 0; }
+.big1 { position: absolute; inset: 0; z-index: 25; background: var(--win); display: grid; grid-template-columns: 64px 1fr 64px; align-items: center; justify-items: center; } .big1 .dt { width: 380px; } .big1 .pic { height: 340px; } .big1 .cl { position: absolute; right: 14px; top: 14px; } .big1 .ar { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; } .big1 .ar:hover { background: var(--hover); }
+
+/* ---- sheets, toast, start, settings ---- */
+.veil { position: absolute; inset: 0; z-index: 26; background: rgba(0,0,0,.18); display: grid; place-items: center; } .dk .veil { background: rgba(0,0,0,.45); }
+.sheet { width: 420px; padding: 20px; border-radius: 18px; background: var(--pop); box-shadow: var(--sh-pop); display: flex; flex-direction: column; gap: 14px; } .sheet h3 { margin: 0; font-size: var(--fs-l); font-weight: 600; } .sheet p { margin: -8px 0 0; color: var(--fg2); } .part { display: flex; align-items: center; gap: 12px; } .part img { width: 40px; height: 40px; } .part .bt { margin-left: auto; } .part .done { margin-left: auto; display: flex; gap: 6px; align-items: center; color: var(--fg2); } .part .done .ic { background: var(--ring); } .part span { min-width: 0; } .sheet .end { display: flex; justify-content: flex-end; }
+.toast { position: absolute; z-index: 27; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; height: 36px; padding: 0 6px 0 14px; border-radius: 12px; background: #262626; color: #fff; white-space: nowrap; } .dk .toast { background: #3a3a3a; } .toast button { height: 24px; padding: 0 9px; border-radius: 6px; font-weight: 600; } .toast button:hover { background: rgba(255,255,255,.14); } .toast.solo { padding-right: 14px; }
+.wad { position: absolute; inset: 0; z-index: 50; background: rgba(0,0,0,.3); display: grid; place-items: center; } .wad > div { width: 360px; border-radius: 16px; background: var(--wa-bg); color: var(--wa-fg); padding: 20px; box-shadow: var(--sh-win); display: grid; gap: 14px; font-size: 14px; } .wad b { font-weight: 600; } .wad .g { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; } .wad .b { display: flex; justify-content: flex-end; gap: 8px; } .wad .b button { height: 34px; padding: 0 16px; border-radius: 17px; font-weight: 600; } .wad .b .y { background: var(--wa-green); color: #fff; } .wad small { color: var(--wa-fg2); font-size: 12px; }
+.su { flex: 1; display: grid; grid-template-columns: 1fr; place-content: center; justify-items: center; } .su > div { width: 520px; } .su .found { height: 60px; display: grid; grid-template-columns: repeat(8, 52px); justify-content: space-between; margin-bottom: 20px; } .su h1 { font-size: var(--fs-xl); font-weight: 600; margin: 0 0 18px; letter-spacing: -.01em; } .su .rowx { display: flex; align-items: center; gap: 14px; min-height: 64px; border-top: 1px solid var(--hair); } .su .rowx.ok > .ic { background: var(--ring); } .su .rowx > span { flex: 1; min-width: 0; } .su .rowx small, .set small { display: block; font-size: var(--fs); color: var(--fg2); } .su .sf { width: 190px; } .su .ft { display: flex; justify-content: flex-end; padding-top: 18px; border-top: 1px solid var(--hair); }
+.su .rowx .okt { color: var(--fg2); }
+.wtop { height: 44px; display: flex; align-items: center; padding: 0 16px; position: relative; flex: none; } .wtop b { position: absolute; left: 0; right: 0; text-align: center; font-weight: 600; pointer-events: none; } .bare { position: absolute; left: 16px; top: 16px; }
+.set { padding: 4px 20px 18px; } .set .rowx { display: flex; align-items: center; gap: 12px; min-height: 48px; border-top: 1px solid var(--hair); } .set .rowx:first-child { border: 0; } .set .rowx > span { flex: 1; } .set .rowx input { width: 210px; height: var(--h); padding: 0 9px; border-radius: var(--r-ctl); background: var(--field); } .set button.rowx { width: 100%; }
+.sw { width: 38px; height: 22px; border-radius: 11px; background: var(--on); position: relative; flex: none; } .sw::after { content: ""; position: absolute; left: 2px; top: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .15s; } .sw.on { background: var(--acc); } .sw.on::after { transform: translateX(16px); }
+.old { position: absolute; border: 0; border-radius: 12px; box-shadow: var(--sh-win); background: #fff; z-index: 5; } .oldnav { position: absolute; z-index: 6; display: flex; gap: 6px; } .oldnav .chip { background: var(--panel); } .oldnav .chip.on { background: var(--fg); color: var(--win); }
+@media (prefers-reduced-motion: reduce) { .desk *, .ghost { animation: none !important; transition: none !important; } }
+/* SF Symbols, rendered once as masks. Only for mockups of apps on Apple platforms. */
+.desk { --s-apple-logo: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADQAAABECAYAAADOWhYqAAAAAXNSR0IArs4c6QAAAGxlWElmTU0AKgAAAAgABAEaAAUAAAABAAAAPgEbAAUAAAABAAAARgEoAAMAAAABAAIAAIdpAAQAAAABAAAATgAAAAAAAAEgAAAAAQAAASAAAAABAAKgAgAEAAAAAQAAADSgAwAEAAAAAQAAAEQAAAAAxpamFwAAAAlwSFlzAAAsSwAALEsBpT2WqQAAA8dJREFUaAXtmjmIFEEUhtcL10DF9RYNdk08AkERUVAWvEAMPEEDE69EUNBEEVEMjRRMFmUdMVEQwUAMvNBFwQNEAxFRWVmPdb3v+/h+2ZamqemZ6qmeqYZ+8NM9Va9evf91ddWr6qmryyWPQB6BPAJ5BNKNQCPmd4E20AIyK0PxvBX8BH+6cZJrJmU2XneBgEhwLWSRzTKc/m4gI1LbskZoBg5/K0JGhGZmiVA9zj6IIdNJXe9KCfWs1IBF+43oNsXoBxNEjIo/VYp8Bwhe/uj1DXWa9TIjmgiiJMK/12WGSbejR2IInaKuR9YI3StC6DLl/bNGRv6apuoC5f1UmTXRTPobBO/MJe7npkWiWmN3FQQ+gBvgcVpkZDcJoT60mw+awTjQAD6Du+A8OA2+gFIyEoUlYB6YBIYByRNwC5wDx8ELkIpovG8Hz0EwfEzXd9TvB+OBSeZQqKw6nGWb7KhMOd9BMBo4lalYewiKdVys/CJtNoFFYAfQUyymG1f+lnYrgRNZjhXTLBXnQFp1mytlpMiWMzTSImCyuyYpqQk01MxkMlrLMk04o2xJae245iGZH/iU6Amt9ZDML3xaCqxFT6dY7lXLobbFmkl3A60TtXTc1LcW2SRJwD9KLZ4R0lBTRpJYkiygpqi6KlP6k1hG0NKVI67sLLRhowkgLBPDPzy4Vy53wcaPKKEmm8ZV0L1JH59s+okSGmLTuAq67bZ9RAkNsDWQsv5HW/tRQonnetuOy9TvW6bef7UoIWXWPslgW2eihLSR8kmsF9QooZc+scGXRmC1VYgSaveMkNzRJjOx6DDC1Qrvys5tfKposnrlIakViR8RDc96SOgZPgXndrHcou+QlNtiW9SmUkmzsu76JN3PopGr8e/azhl8s85metFIx6+unXFlT8cD04CVHEDblQNp2NEudquJkekdkt4Jk7JHZfL7tY0/+sJQ6lA+jciXa1MbP2OeV+wJ6UDvkE0EqqyrrxdaL61kDNoiVm7UqqnXbMUkpHzYQ0LXQ/5Z3zbRQuO1mtEv1ZfVKZCJ8V6PCDnJYgZC6KkHpLT2TAZORHuSUkMh7fo9TpiEjBytIak79G19YBLy3XirM7sOkPaTiNrX990pRo8cFE7Hhj4JRjtN8/d6G7+TbG0X08ExoPSolNxH4QrQnyl0RKZNmv4iUO7LvRPd3SB10UexTmB6Ml8pbwVxTo+lfh/QyajJxnvKVwNrSfKEgk4auNkAFgAlio+ANmAF0AXKkUEo6bxAm8rhQOeCV0EBKDnOJY9AHoEqR+AvMFZp06AhlCQAAAAASUVORK5CYII=); --s-arrow-clockwise: url(data:image/png;base64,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); --s-arrow-left: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEgAAAA4CAYAAABez76GAAAAAXNSR0IArs4c6QAAAGxlWElmTU0AKgAAAAgABAEaAAUAAAABAAAAPgEbAAUAAAABAAAARgEoAAMAAAABAAIAAIdpAAQAAAABAAAATgAAAAAAAAEgAAAAAQAAASAAAAABAAKgAgAEAAAAAQAAAEigAwAEAAAAAQAAADgAAAAACxgN+wAAAAlwSFlzAAAsSwAALEsBpT2WqQAAAoZJREFUaAXtmblLxEAUh6PiAYIKFgqiIIIHtjYWdmphZeUJlhb+DRba2WqhKGKxoJaC4AWCjY02NoKFCIuKeGCjgojn7+EGljgz2SLOvGzewI/sTkLely8z2U3iedLEgBgQA2JADIiBPDVQZPm4ClCvF+lEHpFnRFrGQAmWG8h3Ji9YdiHSYIDkbCG+HH95IHY8r1QjhyQdJl2QSQ4JGk+yoDA5syLn7zXHv/bMJ13ONgT4MoLLJayjn/tENppWJjkrWC9yICE4auh7CilEEtlo5OwgKjHUt4qIHI2gdfTbvqVBSR4tbOTQr1ViR04ZDn4X0U2raR7n0A2FSc4nkCbcYPGoapLzBsQBHphuKExy6NlOtxssHlVJzh6iuuY8oL+DB6YbCpOcNJBa3GDxqGqScwrEOh6Y/0MRdl9EcjaRHkX5V/TNIF9IVSCV+F6McGs3AJpCjqMCW8SOVNecOPc94ZhqoxJED9bjLEPHPpSroLDbgLtcdxSz7eiVUyStH3uhf8aqM0HXHlU/9759cIcNDGzy28Iu0rTVKJJCgjulf81jCBWM00WaHujRyY20kaQPJDg6aHQl+s1EtmWdJJI2mb1hkj+bJM1BTC5TNu/9jeAIVdONRtIawvEPovWTYpJED9HKrRMxLGiSdATeaobM1pGGUVE33c6wrt46EcOCJklX4G1jyGwdySTpHjTt1okYFqQbQN10u8W6VobM1pFMkuhZTLN1IoYFTZKuwdvEkNk60iAq6qbbJdY1WidiWNAkKQ3eBobM1pFMki5AU2OdiGFBetP6jgQfldD3ZYa8TpB0kk6c0DAtqpK0wJTVGVYfKp8j9OqFHo1UINLEgBgQA2JAY+AHCdCzMuqP7/4AAAAASUVORK5CYII=); --s-arrow-right: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEgAAAA4CAYAAABez76GAAAAAXNSR0IArs4c6QAAAGxlWElmTU0AKgAAAAgABAEaAAUAAAABAAAAPgEbAAUAAAABAAAARgEoAAMAAAABAAIAAIdpAAQAAAABAAAATgAAAAAAAAEgAAAAAQAAASAAAAABAAKgAgAEAAAAAQAAAEigAwAEAAAAAQAAADgAAAAACxgN+wAAAAlwSFlzAAAsSwAALEsBpT2WqQAAAp5JREFUaAXtmk1LVUEYx+2FXhZStIi20cqFYNJ7GREEabpo5UIhv0RfoE2b2rRoEREU0aJFhL2nCOIXcC0EbpRIsNS0oKJ+fzpDw2XOnLu4cE/3eR74M+Mz47nn/M5/xpm5dnV5OAEn4AScgBNwAh1KYEdNn0v3NYhOoSX0DXkUBHZSzqLfhT5RHkMeBYGrlAFOKD+Tawuk7TV8LbsS97Sf3FS7ICXup62pA3y6hlVwT1zKScfbenc1+XBNzusohhPqX8g7JCCcRRsZSCdoMx/nIbCJgnviUk5ySEC4iLYykE7SZj4uQUCLxdhBob5G3iEB4TL6noGkid18XIFADtJp84QAcAFpWIUhFpfKOyQg9KGPJZC0fjqDzMcRCHxAsYNC3SEV9jhEOZ+BpMWm+dgHgfh4JLhIpZzkkICwBz1HMZxQ13blHDIfOoW8jwKYuHRIkT1uZiANRP2aqm6r6NVN+w2kC+sotE4hh8gZ2rQGaR2k+ihKHYl8JT+E5lBL4jFXia3aCXUduh1sCR0uorfRCVAan2G8WUBVZ9KrzV7oP+u30qr7HeNCP1DjG6j7z78y9/yOtqq5ly5/o5mOPXTVBrCuk3SYmMNErW9FnqF+1BgzJIaRzpZMxmGeegGlHD5Nfq9JKsVD91IuI4eTcIG2EvrznYIzRd60c0YAUHaobx7OBHB+opRz3pM37ZzrJWAES3C0wzcZWprcQinXKKd1jlk4Wos9zMB5axmOznueOhwIJEJwnqCyYfWGNrPDShvqRxVwdtNuMjQhP0BlznlNm2k49xwOBEriLvky57yizaxzxOt2Bs5L63COVsBJ/Rcsv2InJnjU1NB6Qd48HNlA5zqNG9BJhyM0/+Ia1UWk79bvIHcOEDycgBOwR+APqCe1JOa59N4AAAAASUVORK5CYII=); --s-battery-75percent: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGgAAAAwCAYAAAD9wT87AAAAAXNSR0IArs4c6QAAAGxlWElmTU0AKgAAAAgABAEaAAUAAAABAAAAPgEbAAUAAAABAAAARgEoAAMAAAABAAIAAIdpAAQAAAABAAAATgAAAAAAAAEgAAAAAQAAASAAAAABAAKgAgAEAAAAAQAAAGigAwAEAAAAAQAAADAAAAAAFct0wAAAAAlwSFlzAAAsSwAALEsBpT2WqQAABIpJREFUeAHtW0tIlUEUtizKnpRQCaWU0mMhRFFhEIZCLSLalMsMs2UUQZBtCqEgIQhcRa9VRbRtI5SQQpkQFAXZE1IXKVT01rLH94XXxsN4Z2537r3z338OfN45M/Ofc+Y7/8w/979jQUGQwEBgIDAQGAgM5IaBSWm6LcT1K4FKoBQoBqYDRaOf6dqHmZzIMLx+A4aAj0A/8BR4CHwBvJdqRHgZeA/8jhF+YKztQAPAG9E7qUBEt4A4JWWisfaChx0+ZagGwcRtxkyUHLW+2YckrUEQnwE1sFD+x8eRTCXJ5iHOtfYRwOVNCpPUAdwEeoAXwAeAD9gRIKpCXrjRmQmUASuAjcA2gHVSfqGiCuiWDdnQD8OJbra0oX55NgLwyMdcxNICMCGSkzu5iHMynPZqgrmCOrbFVeoxcJkg6utcE2Ja4jbAYZdwOgidy90npZ4zaRNQAnBpMNlFl6wISeN3mQGgE3gCuJJrMFQnjJ2CnrHnkfD1V23CX3mnNIuOrZo+8hpf9AuI1dXNs1Yz7nuCm4yrvEskuQwsIbtQkO2+63sTwTv47BPj/wrd6dJvMrZUDIIPx8dK3U6lHJWiy5gfiEEXQV8k6tJSTQmSzl7D27DiUbf1Vpq9LJY7jOqZxpbkrAp9Fmr6WVWZEjRDWOEGQRXddwK13cfyLIdBST5oWnJ2FHW8sY8BJr7RZbyYLpAvBLnGqlKoKhEpm8acyjAkH7xWcsa6acBx4CyQkpiClc7U5S0lR3na+btmXJIztUsjlN1qhalsSlAUZ4hpzJlun2JwcALtUw19xppNCRrrGArOGFgMS1tsrYUE2TLltt9mW3MhQbZMue1XamsuJMiWKbf9uKuzkpAgK5qcdxqwtRgSZMuU237dtuZCgmyZcteP3yVv2JozJYhvpoOkxgBfKCcT/uThbIkbEp7CF9fxhOj4SPa2hWc2msabSK6ZZpBMkHwRGMUZ5jJmyQfZlpwlMsCfaWoBnlS1FtNrCelsjrAs20Wzl6rLmCUfHDBPNKlyF0obcB5I2bcpQW9htARISDkK/Mk4cRe+QZnnsqMkjNmVVGgMvRN1J4Wekmpa4vqENU7pJUpdp1KOSrHDYaCrhC3euP2iLqNqC6zTqYoGxeM8lPngU9t9LvOG++9fN5Vxs7gA+Amo433OBpdiWuK6NM72oe7iaD3Paq8HDgDVAJdD/i7vk3Dd57aWs/0MMAi4kEYYkSsQnzdZldnwxgGqdwnL9VmNwj9nyxASjzhLXupyEeolTSBM2p5cBOOBz9WI4RUgk8NZav0S1OU4uFPRzSIG2A1wyePxLO7u8lWKMbDtwFVgBJDJob4fcC62pB6C59MG79z/vwT4RYz/JsgHaFSFvPBZyhNAZQATlExuo7EGML3mSWYj7bZWWNDdOXGv4/+tzk+bXUcGDsIOZ0rck5IY/3VwwY2UV8IdzDmAZ8ISgcbtsx1j3wpkXGyfQbpAeKq0FqgCKoFSgGs1126eDSPSsY/LcyY878aVgpsjPlP5dqAHuA/wvRr1IIGBwEBgIDAQGMhrBv4AYFsiD7Ki/+EAAAAASUVORK5CYII=); --s-checkmark: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEQAAAA8CAYAAADfYhweAAAAAXNSR0IArs4c6QAAAGxlWElmTU0AKgAAAAgABAEaAAUAAAABAAAAPgEbAAUAAAABAAAARgEoAAMAAAABAAIAAIdpAAQAAAABAAAATgAAAAAAAAEgAAAAAQAAASAAAAABAAKgAgAEAAAAAQAAAESgAwAEAAAAAQAAADwAAAAAa4DDagAAAAlwSFlzAAAsSwAALEsBpT2WqQAAA5pJREFUaAXtWVuITlEUHpdBruPBvUhTUpOmSEQ8KUlRFJIiD5Rc8mCoeSDy4kWMkryomaIkt+TFJJF4UCSSa4g8YAy5X7+vZtVy2sv5nf/88///WWfVaq+zztprr+/793/2PvvU1OSSM5AzkDOQM5AzUAAD/QqIcREyAigvQX9DO6HboK6lHehJhtYZXhlZHSFCSNnkkZBhAP3GIGShR0JaDTIewd/HGyFzDDL4l5nrjQwurw8MQtq8kUG8uw0yXsPP54oraQDab1BZTXS70hUTANsDesUg44I3Moh3rUHGJ/jrGeBJRgJsB1T/RcTe6okIwXrMIOMm/L0lyEs7zyDjJ/xTvZAgOPvDeAKVv4du90qQp3aPQcZT+Ad6IoJYG6HfoXpWiD2fAZ6kJ8BehwoBuuUD1p2sB2JNgthv4ecJmSsZDbQ8ChQSdMsDIXdyAog1CWJfhJ/bd1eyAGiFAN1+gX+CKyYAlsvoM6gmQuxmb2QQLzdaQoBub8Nfy4ByyFAMegTKw5b70FXQ7pApGOQHVBNBm9vz6dCyyVGMHC1qaYmr6YX8NwLjso6WEo8dm/5zoLAP8E2M7Zk8YHNgTJLxHDooedp0evIdITpDeH0HOiCdIf7KMhZXJDw0JlecsstGVBAqjr7WElR3xhjveAnGSpSSG5+zRpEkhcd4acliJAqR/w7+UWkNkkaeOiR5CA0Vyw3S5BQGGYwcL4wx1qSQP/UUk5Dxo1EwPxWStGLkADqHCL8Mf8Vuz5cbRRPIqSIKn4a+3F9ECfkKXylXM6QvXvYhRbRwud6SID0PhG8ZObcnyNftXQiA01hI0C1Ps2b9Z0VNRq678FfNF3t+E3lpAOGDcTi0EBmPoNBz6Rf8MwtJUEkxLNj6ptqOezzyi5PzCNAzTOyDcR0r9f4GAxCB7YopepnRlzNsSEzfir7dZgDjtOcHpZBwiX4FlRmh20WhDtXk44cja5XgkQHfTaJyCA5Ngtgno4HVel2PwjsMkNfgr1XA+Ozh7BESpO2Eb4yKq3qTH4pCQAl4fxc6EsO3ZCFBt+u6YjLV7DDAEvgSaLNx/yr8Fbs9R22JhaDOQfUvL/Z7+EOHTVy6G6CZFa4gfNkTIuLanZllQgFrhB3agUbJuYe4vqpfps0VQBclQF/zATw70wwEwLX8g5TDgfjMu7jM8r1Gzwzaj6HFHighRXUKT+a5D+Gulafpp6HjoLnkDOQM5AxkkoE/9TDE/2x52fIAAAAASUVORK5CYII=); --s-checkmark-circle-fill: url(data:image/png;base64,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); --s-chevron-down: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEQAAAAoCAYAAABHJVyTAAAAAXNSR0IArs4c6QAAAGxlWElmTU0AKgAAAAgABAEaAAUAAAABAAAAPgEbAAUAAAABAAAARgEoAAMAAAABAAIAAIdpAAQAAAABAAAATgAAAAAAAAEgAAAAAQAAASAAAAABAAKgAgAEAAAAAQAAAESgAwAEAAAAAQAAACgAAAAA/uDyKAAAAAlwSFlzAAAsSwAALEsBpT2WqQAAAt5JREFUaAXtmEtrFEEUhceoicYHxldUVIIRQxaCgoI/RVwI/gZ3ggtBEARxERe60YVCsogLBRWDim9QVHziWxSVIAQj7nSj31kMtEPf6kn37Zlxpi4c0lO36txbJz2nq6dSiREViApEBaICUYGoQIMUmF1HnZ3M2Qu2gEfgN2j1WEGD+8EuoH7fAZfYB8ufBF5zvdqFuTySIagnQbLv3V7lpmqIVeQlWOlVwJlnI3xfQVIMXT/2qjOdQq4Cz8ByryJOPBvg+QxqxdDnp041KgeMAlXVl3oVKsiznvUfQZoYGtsDXEKmOwqsQg/ILXGplJ9kLUvfA6vHQ/mp01fOYXg8UPAeucXpS0sflcG/AZYYR8rqYC7E5wKF75BbWFZxg7efcRm8JcaIsc5tuBumC4EGbpDrdasWJpKhPweWGMfJzQpT+GR7oJkAViNXyc33KWWyyMj1GLV6OEmuIWJUO9SGrwUaukxOwpURMvCHwBLjNLmuMgpncS5gwk1gNaavlr5iniHjloFbNcfI1fMq4tnTP1yL+HQXWA3KhGXGHiHDDtU6S15Pw6aH/mv3gSWKHtdFG826G89Tw0t4qIpHHxR6C7ZEKXIrZ/nVJeqW5VeFlFnG6icBUfKY3Tz4Qk+0K+Q1p2VDv0G8ANadMpPHoQz5YoDrOrlGnXkolT9WsfQVsEQ5QS7rjJB1Kr4NR6NPxZTMH2tY+hZYohwLUMuA9cSw1uqx26z3pkDb2al1TPkArI0dTaHQGUIGbK3RgazZb9Ypbdc/NMDUT8Da4OEElU6XZwJzdVRvld9eEm3P/HKQJV+AJcpBcvKUU4E5eomTYbdNbGInk8ASJXSG0eu9XvPbLobZ0TdgiZI2LmOWQbdtbGZnUyBt87VjMmQZc9vHVnb4HdQKkPwsIx4AHRPb2OkPkBShei0DlhF3XOxgxz9BVQj9lfHKgDs2trNzHbZ+gVtgCMSICkQFogL/tQJ/AZ2pdJNX1pE1AAAAAElFTkSuQmCC); --s-chevron-left: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAA8CAYAAAAgwDn8AAAAAXNSR0IArs4c6QAAAGxlWElmTU0AKgAAAAgABAEaAAUAAAABAAAAPgEbAAUAAAABAAAARgEoAAMAAAABAAIAAIdpAAQAAAABAAAATgAAAAAAAAEgAAAAAQAAASAAAAABAAKgAgAEAAAAAQAAADCgAwAEAAAAAQAAADwAAAAAfDwq1gAAAAlwSFlzAAAsSwAALEsBpT2WqQAAAvhJREFUaAXtmUuoTlEUxz/CRd4m1zOzKxIz5XVThu5AQsrAyB2ISCkjdSmSJMXQNSAiMbyeV5KBIpfIyPVIlPfAM6/fX2fXaX977+OjnPXVWfVvn73W2bffWuf79rfPurVaZVUFqgpUFfjLCkxh3WHUh86jdtQ0NhfSl+hnTt+4no/MWweEH1Ae3l0faJR+YKML/vH+TtafQcMjf+dFxG/CvQMKV+nQeI/4CBOkHsQg5t0oBO1814mP99aZmKqiPciBhsazxIeZoPUgWpnfRCFo5ztE/H9/Dz3M8LQNdz9yoP74g9i28NLyvfNAeIV8aDf/SmxN+ZhhgmW4PyIH64/viS0JLy3fux6E78iHdvNnxGaXj1lPMADXLuRAQ+N94lPrl5bvGQzCURSCdr6rxMeWj1pPMArXReRAQ+Mp4i31S8v3TAThNgpBO99+4ib3+BmAPU7Aa4/fgkzaQqjeIFdlf/xMbJVJcqBWIAH60G7+llg7MmmboErt8U+Iz7RIrj1+L3JVDo13iE+yCK/t70QB/GXioy3CjwGqtwD+GPEhFuEnAHW3AH4PcX28TNoFqEKfdfn0Rd5gkjoH9YXrWALbc/eZvbyRSED9nKVmyTMw7efPUewpqIO2LrvX7DANsgcoloT8Xci0jYPuGkol0U1cfR+zNhSy0yiVRA9x9X/Mms70arqmklD/p9VsBhnYVkad9WOJ9BNry+41O6yGLPU7oX6Q+kKmbTF071DsSXwipv6QaZsF3VMUS0JHDvWJTNtk6IoOfbu5x+yhT9XVu0Avij0J+dU3Mnnshuu3Ce44SiVxibj6SGbtT149+6A3+eqZr+pGJk358p9PYjkTbaWxj5TaL4vyCyxeLwDqNYolof7SSovgeabpTB6hWBI6lmxGpk0NglsoloT8+5Dp34qRAJ4rSOIk8RZk1vSPkCMo9ST0W2H65Qi+2s6CJLQNm7dOCNUYCD2Ng+bpM8AORrVo/CTkbxqbA+kVpEQeorWosqoCVQUarMAvQ+aRubC0E8gAAAAASUVORK5CYII=); --s-chevron-right: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAA8CAYAAAAgwDn8AAAAAXNSR0IArs4c6QAAAGxlWElmTU0AKgAAAAgABAEaAAUAAAABAAAAPgEbAAUAAAABAAAARgEoAAMAAAABAAIAAIdpAAQAAAABAAAATgAAAAAAAAEgAAAAAQAAASAAAAABAAKgAgAEAAAAAQAAADCgAwAEAAAAAQAAADwAAAAAfDwq1gAAAAlwSFlzAAAsSwAALEsBpT2WqQAAArJJREFUaAXtmkuIT1Ecx8c7jzzyKopMg2RBEUPJho28FspmrIRYUFayIhsbUcIGs5CFbChJKQtEjTyiFI3xKM8ReU3ymvl8a/7T7TTnnOX/e3N/9e2ee34z9fn+7nncc2caGqqoKlBV4L+rwFAc70X30U20Ew1CpYmjkHYHusT9yLI4+B7A18y00T+pDCaeRwzISDtqcjexFsA/qFb58PqB3KIymOhKmPhBbrW7iWYAOxMm9JS2uJuYCeCzhAkNr/3uJrTy3MmYOEV+sLMR7QGXMyaUt94rVOGTGRN6Unpi1rEPunBpLd5rzmjuWMdm6H6jInix3UlusbUD4Fah2GuHzGivWIOsYyF071Gx+sW29opt1g6Aa0RPURE8bB9wNzEBwNsZE63krfeK4QBezJi4Qn4Usg2d3E6gcAgV7++Sn2zroBdMR9IidNjuID/L3cQmAH8ljHwkt8TdxEoAvyZMdJFb525iPoBvEia0V2x3NzEdwMcJE5oj9nvFOCBvZExsIG8d2iteoHBVqt0fD+kHhh11vNcXP53cNJxicS+WqHf/GACuoVql+7ueJe9U8L6aTaX1MAN/iPyAvt8wasyF5RXqr+Lq+4t2IctYDtVnFIP/Sc521dkInABj8J/ILUOWsRuqfygG/5LcHEdyrSBHEuAy9ABNQXYxDKLzKFZ19V9Fo5Fd6BXhOkrBnyE/xI4coGko95J2kJ+xXOPnAfYaxSqvNX4HsowVUH1BMXgdVNZbkgPVgnJHxaWu8HsAS63xHeRnO8JrjT+GYkNG/bafS3QIuZCBt/1gNR7wWxn4VvKWnwxnAPYkA297EF8A+LsEvD6FbEWW0QzVNxSbsPZ/5H6UgC/FvxnEDiLtGGtC9nEOwnD4tNE30Z68F3As19NI8+AtOoxGoCqqClQVqEMFegBdRJGhIK+ADwAAAABJRU5ErkJggg==); --s-circle-dashed: url(data:image/png;base64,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); --s-doc-on-doc: url(data:image/png;base64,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); --s-face-smiling: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEgAAABECAYAAAAiL3M8AAAAAXNSR0IArs4c6QAAAGxlWElmTU0AKgAAAAgABAEaAAUAAAABAAAAPgEbAAUAAAABAAAARgEoAAMAAAABAAIAAIdpAAQAAAABAAAATgAAAAAAAAEgAAAAAQAAASAAAAABAAKgAgAEAAAAAQAAAEigAwAEAAAAAQAAAEQAAAAANzoANQAAAAlwSFlzAAAsSwAALEsBpT2WqQAABTdJREFUeAHtml2oFVUUx82vrDQpKkPDHoquWUI+dcO4BUH4WE89pSBCIASBUkaB4IMP4oMQPmjQg9DLBft8MKS4YvRhZBr2oJF5MUEtpC+/uN6s3x/acppmr5k9s+ee2eecBX9mZn+stfb/zOy99tpn2rSBDBgYMDBgoHsM3NAF07dh8xEwBB4AC8BcMA/8Bf4EF8BpcBwcA9+CK6BnZQUj2wYOAZHwdyBEzhh4HYjYnpA7GcUmcAKEElLU/iA6XwBzQHKyEI+3g4ugaKB1689gYwO4BbReZuKhnNUcUnfgof1PYfNZ0FpZhmdHQejAYrf/EB/uaBtLa3HoUgvIcWRr9RtpA0nTcWJHi4hxBOk6CdaArslsLI+CTqfaeL+xGwzNwOi7CZDjfrBXp5qkXQmR40iass9Ny7gzmtJVc1LjE/cwRiYSJUg/pla3xkIAbSbHQUpvTZ6vipMaEW008wymWBY94n4Ycq72EEHalpTeu2nJLpKdNFha1Cih+vn4+iv4PIbPenuugRQ/JctnZQFKpUq0XbDkZSq7kXW0fIpRdzdKVtdVpBRo3U3oH+hYB+TQveA1UCVUOEe/54GScPeDraDum62kWy1R9Gm9pkV1Sq0+kePBc4F6L9Nen3pWXqKgyIei+qGs0pDnj2o68IFhTL9ekfOuXotEnmh6OAlcuypX5bhN8c1Bs+j1uNmzuHLMaPKJUZet8unRJ7Y/2zjw+ami9j6CHqVj6VjBY0Q5aZ9c8FXklFttrbocVf8reowSczXzEaR9V11ZYih40KjLVll66sZnN2JMZ3TB8iY9qnzTnX208tyaY1mnHiEnHsdorwRdVjRxayHotFnlfnVWcZnnAxEMy1lN9DpJdXIPN1+D0IG8TZ+bnRKuWn2+B6F68tpv6dBb+vbHSMbl0G/gPbAXaMnOc7JM2c/03QM+BlViKZ+N3egLll/o4VPYa+VKH3vFN0kriu4XmWsN1EeQr9zSlWqdmdHwEaHj434Rc6w+guoGYCmRa47VR5BimH4Rc6w+ghRj9IuYY/URpOi1X+S4NVAfQYetTj1Up4zAkSrjURzUSycZvuD2UBE5vjdIS5/2TDHkDZQorTAK5GhVUfp3K9Du+8uqSjL9xjLPQY+v0NrHfEj5ix1WH+JeGcLfA3T/RNvNYAFw8j43IT742q5wCn1X68RiEZ1OAd9b5tOZLT9BgVITVzoqlL4YAXqzlO+RLSXoNCfo7ZXdo+BToM9AA3SyjJtvwExXUPGqDfl9Ffte77aPOx/7IeV70GOG9Nct2jd6i34AIbZ9bTfZpsrVPh3JGTkpsm8vZza3leaeceAbcEi5EnY6QooiX6ElxLjVVmmUtUCHAmVFCTdNzhPA0h1St72s8TLtVkZ0zA3iDDqVyXsSzAFZ0Zv2DHgL1D28dDbdVXPcQhBV3kGbMxD7Oonus0CTsiL480CTdWw7Tt8GdEeXxWjUrtcZSfWqH6Hu6ucld1XiBOlTVYjQqGhOSPXt0eLQuNyEhc9AaiTtaJyZDgNadr9LiCTtAevuBjqGX+5Wy2QKJOlIR9uarojepDZ/brvwL8b2pha5mpPaNnEr4l5fa1QNdFYI0IY4aRw/hhsYXxSVi9HSZMRtrZzKfm4D5ilplFFGUKK9W8wNrkXMNWxpIla+KTlRqmQfiPEfnixJiop3gySJwe//iLKFSt9+AfQpZAdb9llz3F6wBswDUyJWyrUJBzSwEbAcLAH6I9RdQOWaP/TJKB0hnAY6s9IO/+C/EMEDGTAwYGDAQN8w8A+hnz0GXDVnxgAAAABJRU5ErkJggg==); --s-face-smiling-inverse: url(data:image/png;base64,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); --s-gearshape: url(data:image/png;base64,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); --s-magnifyingglass: url(data:image/png;base64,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); --s-mic: url(data:image/png;base64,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); --s-paperplane-fill: url(data:image/png;base64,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); --s-person-2-fill: url(data:image/png;base64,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); --s-person-fill: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEQAAABACAYAAACjgtGkAAAAAXNSR0IArs4c6QAAAGxlWElmTU0AKgAAAAgABAEaAAUAAAABAAAAPgEbAAUAAAABAAAARgEoAAMAAAABAAIAAIdpAAQAAAABAAAATgAAAAAAAAEgAAAAAQAAASAAAAABAAKgAgAEAAAAAQAAAESgAwAEAAAAAQAAAEAAAAAAV6LOpAAAAAlwSFlzAAAsSwAALEsBpT2WqQAAA1JJREFUeAHtm02oTVEUx5+vR+LJS5Tw6vkcqKekeJlQpi/hTSgxMKFMZEZGj5IiE2X0ZgYYSQaiR4+MRJSvIp9FvIHvj8Lvn06dbvecfd271zl3n/aqf/ecs89Ze61f+56z9zr3dnREiwQigUggEogEIoGCCIwrqJ/abjo5sBatRr1oOvqBXqE76Cp6jypvc8nwOBpDf3L0i7YLSNAqa3vI7DPKA1Gv7QzXdFWJymSSGUb1km302AOuX4qCN92jzqFGE8877w1+5oVOZMgTjASUbrhTQ4WyhsB/ewYiMEdDBXLNAIaAfEd6WgVlfUSbDHOLz0NWNMYbOR408pu43ZxshPJ5nUAtRkbiU/emGRYwrEbIMotgUz71OF+S2ve2aQWk21uE2Y5mZjc132IFpPmIGr9SXxvvZgVEizdr+2DRgRWQhxbBpnxqdDxO7XvbtAIy6i3C+o5uc/hL/abWjloB0YLO0qz9m8R+C6/JvMHn51f8zjaJ2NjpeiMgh43jNnV/yjOUu/gLdvkv0pPQCPLxlXmHnx4UvGlGeQW1AuUF168InkQqgYlsn0TNFIxUV5mT8lWpzX6yuYwaGS2POG870kKuMCu0s1RWi9geQCozLkR6UaVK2EukSdcldANFiwQigUggEgiZQFFPGa2qVWddiRYjzTgXoC6kqfgU9BNp4aYX4q/Rc/QM6amjKbt+LhG0KeHd6CL6hBqZe2SdI1g30QEU1Iy1k4C3IU3Vm5mVZgGpPX4f//tQEcVsuvl/05DfizSxqg3ecl8j7xhqq6n9RgJ6WjCIWsgf6X8/0uq6NNNwPYtqgytzXzff5WUQWUWn+oFcmcln9f2NuHYWCWUTnenxmBVQuxw/UgSUQTrRLwTbJWlXHCcsoawLDEYC66AFlB6c6tVh0klIn5oPDfiEoul9qzXRsgG+JYdZvqBsxVHZCfno/7QPIFqUPakIED0Mel1QlHCebaBR9c8qmCr/u1yJuIBscTkIrN2ZjwtIf2AJu8LVaM99Ue4CoppG1Wx+XkIuIHrkVs1yc3IBGakYjTHyuddKTvrOqb7pYx5Qtg+VIVW7ybUJua3//go2zDkq8E5DeuWoMmHusKO9XUylABWvzqMdaBRFiwQigUjAjMBfSweF16Y/VGgAAAAASUVORK5CYII=); --s-phone: url(data:image/png;base64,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); --s-plus: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEQAAAA8CAYAAADfYhweAAAAAXNSR0IArs4c6QAAAGxlWElmTU0AKgAAAAgABAEaAAUAAAABAAAAPgEbAAUAAAABAAAARgEoAAMAAAABAAIAAIdpAAQAAAABAAAATgAAAAAAAAEgAAAAAQAAASAAAAABAAKgAgAEAAAAAQAAAESgAwAEAAAAAQAAADwAAAAAa4DDagAAAAlwSFlzAAAsSwAALEsBpT2WqQAAAaRJREFUaAXtmz9KxEAYxdc/lRaewMZOETs77fUAHsBeEG8gWIiX8AYiewcbBW08hBZaqY0uq29g0zw+mYUxidn8Bh7hfdmZyffL2xSBDAYMCEAAAhCAAAQaIrDQ0D6/bTOvE7vSpvQsfUq9Hcvq/Eb6nuhJx22pt+NMnVcwquNj2zRSZNsa68HGG0Gt0VKbQOaCTqNa8LP6Sm0Cqa+rgpUBYvAAAhAjYJaEAMQImCUhADECZkkIQIyAWRICECNgloQAxAiYJSEAMQJmSYgBWTTvNr2VP5IOpCU/WejXgvnpjdlDUC8pjTT5VjqVXqWicaHZ1Qvgrh/v1UsuAFlYbzMEJN3QnVzHuWfIS26Bjp0v7mdPDX9IXf+7pOs/n+bmTfPaf1UL7Ut//VA91JpbwUWeBLWSUnqo3k1Usk7tc6+0gydvXPuumQ1yz5DM9Nk7DRC7pwABiBEwS0IAYgTMkhCAGAGzJAQgRsAsCQGIETBLQgBiBMySEIAYAbMk5B8Bib58+LLra9y2mZBh0O11UOtV6Vjdps9C3qVLaUViQAACEOgsgR+2ibynKVUxrQAAAABJRU5ErkJggg==); --s-return: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAABACAYAAACNx/A2AAAAAXNSR0IArs4c6QAAAGxlWElmTU0AKgAAAAgABAEaAAUAAAABAAAAPgEbAAUAAAABAAAARgEoAAMAAAABAAIAAIdpAAQAAAABAAAATgAAAAAAAAEgAAAAAQAAASAAAAABAAKgAgAEAAAAAQAAAFCgAwAEAAAAAQAAAEAAAAAAM/twFgAAAAlwSFlzAAAsSwAALEsBpT2WqQAABANJREFUeAHtmslrFEEUxuOOCq4IRlHQgGJABS/uePQQL4oiYlRQvKoBj+JF/wIPimcVEZeTu4fk4IobKCqBSEQDalBww337vmRqpmZSVd1perqru9+DL1Vdr9ZfuqerqquhQUwICAEhIASEgBBIh8CQdJqN3OpGlNwOTYxcQ6XgX0S/QJ+gl9BDqL0UR5A/24oh/auz/qD+i9B8KHfGu6PeAFX939HW5rwRPJMgQIL8AS3NE8R5GMxbSN0lSYQ3ggBm7SXCl0cLNCFoYCH8Q5FnPLQAYp2jIZMtQiJfMGIOAjPgewKZ7uo9jnLi0ggssQA8puWRaAAB02/sZVcZ/g6IVQj0VKLlGH8nrSYAq9H8rL7suxppSCsnCcAyimgRARiNW7mUACyjiBZJGiAnpWuhadG6W9xSYzD0c5CaqH5DfIOHOG5pfVR9vZ92P7n84ppSdUiFvWl3zND+oAEON1QSZ1IjKrsCmfbXJiOd7f+GMmv1BNgEKtegWRY63J7KNDzLuGJJXoha3kDqca0N2+EbF0tL8VYy6Ec43ub7a1uJ4ANUC01dn4VvVH9W7/6mDnANkHyFFKza8Ch8w7zDVulQqgC3oB+/oFpo6vpgpZ/exlIDyE1HfiZUsPSQ6bu8RVbdsVQAHrCAI0Tubmyq7qPXV4kC5DLwCKTfbXqcH61Xe41rYOcSA8g9slOQDkyPv4Nv8cD+eZ+SCMCxwHAV0oHp8U745nqPytzBe4Zx3TZnjZY6CcVYoQ5Mj5+Hz7kFHq3ZxEr1GMbGpWgsNh212D798U3Ll0nS22OxDKxUSTNC/WZQ8eNxNDIHlbywNPAZ6eugLBt/ljogBU0P21wDC7OZwE1QftqbYqioC2nroW5oKsSOcO9PyedVB09l8OeGJxO2QTMhk3WYEsOm8U36EdL/I3qcx8H067zFb4YFZcv3KOeAXP9wLgKW28CETefWu6uRvPq4pt8RFpIr3+kCAuQ3kGUuKLov6Hgbj5FdgnjwxmTPkfgY4stDF18ivPZ5WsOnhzMI/sZ3Q3chzvlinTijvj4QrNj0uHJLfi8zibkJBK19T6C47YCiu+YCefk4HoZMdyLTHkC2uRRcYoqAa/+vF5lWqYwS2gnshovrX9PdyCnATntR8SgCrYgQlgki0/apjBLaCbTA5foKdwj+oKmSvfaCeFZgnK7vwCfhH1EQFpGHyZMIryHb48x5JCfWYg4CTfBxZWKDeAc+HigScxBohM+1g/MMfpkrOgDSxfXzdch2J76CrxkScxDgZsIFyAbxPXzc6RZzEOCbl2tkG8SnjrLiKhHgHJBzQRtEmd6EvFX2GyDGvu8Wsi+Zzcbjb10QNzH5lW82JCYEhIAQEAIZJvAftC7LYzdK2yMAAAAASUVORK5CYII=); --s-square-and-pencil: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEwAAABICAYAAABcBhM9AAAAAXNSR0IArs4c6QAAAGxlWElmTU0AKgAAAAgABAEaAAUAAAABAAAAPgEbAAUAAAABAAAARgEoAAMAAAABAAIAAIdpAAQAAAABAAAATgAAAAAAAAEgAAAAAQAAASAAAAABAAKgAgAEAAAAAQAAAEygAwAEAAAAAQAAAEgAAAAAgcLK+wAAAAlwSFlzAAAsSwAALEsBpT2WqQAABFtJREFUeAHtm9uLTVEcx43LjCGaeJhGhpkihcTrlFuIZJ6UeHAtUkLeJm/iD/Cg3C/l0bMokdEgD5hScgvjTnInMwy+X82v2efXPmefvfdae++zz/rV96zLXnv9fuuz177vM2SIM0fAEXAEHAFHwBFwBBwBR8ARcATyRmAZBnQF6oIW5m1wpsezCR32Q38H1It0HuTMh8Bm1P2BBJak3T5tC6qGFpSqp1CHodb4DHecT52rGiCwA6nMLEk7HJ1BAquRnTtY/J/biV+BdQx5v1lXsEpgg4LW/gXu1gxkMTQHmgw1QLVQksaD9l1oPfRWOV6D8mnoJ7QCugyJ7UKGcW+AeFyzZsPR80boPiRbKc20B3G0QtoI6zcksX1HfpFuZLvcCAedkASRdlouLInzB2JfYhuS9N+EzDNInKedhoUl8R6UAYVJuVuFsRFofAZqLrHSNyx7A32FGJxNo58t0EvlRI5Zw1S9FE8hs00KNtPt6Fy2kDflFN8PzYbSvrbTxyxvnMyfTCpGzkZOfx3AI9RNh7JgQbBOIMjENmg7nGlYX1A3LQukEEOmYJHJAUgD28cFGbDMwSKTa5AG1sIFKVsUWLyXtG6v4MEL7Ll1j8EOgmAdRxc1qptRKB9VdVaKvK3wArtuxUv5nUaFdQkueB1p3bywmD9v3WNxB3FgMXZ9r1ncU4wlGti5GH3FWTUKrJFweBGSMbyLE0C564ozSdMAFgSr2COaQx5YjL8qgEWFxQlxs9qAxYFVdcDiwqoqYEGweD2lr7MISFtV7JKmYBFe7oGZhJV7YKZh5RpYEKwjGH05xyxC8loud0lbsAgud8BswsodMNuwcgWsHaPxvmSV+1RJD2N5lGMWIXktF7skX0bcgwSOTk3BIjhjwBJ7g8Kola1EudgLFJ4Nt0KEWLGmZ0Dcxzu3QEL3ybLJmSWwK36GLcdI+MWM1/jKbi9U8TNLBqVnQ5wZ1oVOpb+HyPPjtjHiyEJqbIaF/bbCxFj4uHgmxJcR/LzgLGT1uyz0b8zSAMa3T+OhfmOjSLCjtM6SFQmL2yUtYAnOCbOuHLCQPB0wBywkgZDN48wwEzfFIcON3FzHymvASBYGWJ/yYPNCU7mKXdSx6rGU7SAMsE+q1yZVzmqRs6tRBafHohYXL4YB1qO6aUV5gqrLYnEWgtIz7GnUQMMA6/Zxss6nLmtVa30C4teU1m0VPMgNs6TvUTfRuufoDvi8jf8bkHglbYveZflr1qMpP0QTp5LeRl0WoU1BXA984uXTkWJ/eMAis7Yb3Qkob8qZ1gFl4UQwCXHsgT5D3hglz3/jRjaeQcLYaDS+Ac0osdITLHsN8YFgUsZxjIU405tLOOWxawH0q0Qb44umoscPkGyxSkn5FXhqZ3VCu1NB0LhXpH6c5e7JY5rfiSArs+4F4uM/busgIxb2GObntB6VS6H5UBvUAjVAtVCS1gtnH6HH0FWoE7oA9UHOHAFHwBFwBEDgH4za/MwS5PkAAAAAAElFTkSuQmCC); --s-square-grid-2x2: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEgAAABACAYAAAC5vjEqAAAAAXNSR0IArs4c6QAAAGxlWElmTU0AKgAAAAgABAEaAAUAAAABAAAAPgEbAAUAAAABAAAARgEoAAMAAAABAAIAAIdpAAQAAAABAAAATgAAAAAAAAEgAAAAAQAAASAAAAABAAKgAgAEAAAAAQAAAEigAwAEAAAAAQAAAEAAAAAAwrqm9QAAAAlwSFlzAAAsSwAALEsBpT2WqQAABEFJREFUeAHtW1uITVEYPsalwUgZMSWaoSTXFDWTh3F5MW+ShDzMAx7cSg0pyovypDxpksuDB5dQUqIo4/qk3EJIhlxiXMptMIPvj71b/f69/31Ze5qT/6+vs9Z/Xfvb66xz9lrnlEomxoAxYAwYA8ZAuTLQJ+HAp8NvFdAAjAQqgSzSjaAPwG3gOHAY6ALiZACMy4EFwCRgKNAXyCJfEfQSuAK0AneB3NKCDHRhvwrAJeSsAqKkGobrQBG1vyPvyqjCSfWNBQ3OveC9MYM5UXB9mr3TYuqrpmMFD5CI+gHQ24bLaCh+Ai6ZRbT38MJuv5/bEdq05rjSjs464LmrTNEeCN/1wGInhsYwAzjv6KhZD/A1kmbbfuAbkEVqEbQboHU0EH6NgT7RK71P3bu2JVFUvBPNDDcntZcKIWsEv8GCX1rVTpb3VVyCijgjbP2Z/RPrZ+lKOXgdyivpPmcpyGJ4ffqUjBSNoMjA/8VgBCl32ggyghQGFLPNICNIYUAx2wwyghQGFLPNICNIYUAx2wzyTBB/ulbSl79Zm0Ff2CXWsn6W7jghSHoIlXQ+6tex+lKd0EXbD3oKzwmhd6m0Gm3a3MqzH7TIyRc0qQ4XSXcGTqeAPPtBfGtFqsPHEtnfBQvfu/Hdf40a0o0aAv3HHqi/DTUyC21uvQN8k+Lmo1kZJVthcH19t18g//Co4kn1M+H4EPA9ODqC2awMgj4UtgN8Z9PHWOjoabJS/5893yh/OoeaB9A+sY9zsTvIcxroAJJIDZyagImAj3Oxq8hzASCiTYwBY8AY6LUMpHl0mIqr8LlIX0S+zoTMDIJfI+Bzkb6XsLbqNh4e1wAfH61ujjfI2QxoshYO7wE31kebTnLHaMU1+wg40GOFjwFF5VgWMwjpdDUqTxb9I9Smb+yZZQcisxROE/MMNSqEEdI5ftHf4mmcG4XaoUpbg27Bc0ro/Yess+jneVidj/hhTk5q0g+0bjDdXPT5DxroHP0ckOdhlb7wutKGzmxXkabNHxZb0wRH+M6Cns+whYLvCsHP3VkQQhKpjrK87XFR0tR2/avcDtr3WT9LV/r04HUor6TzUZ/nkOqE16URFDr+bdCdzys+cuQZA68fu8ykJSjPwMoy1ghSbpsRZAQpDChmm0FGkMKAYrYZZAQpDChmm0FGkMKAYrYZlJOgLhZPezR5RcpBf2jhIukquVOGPq8v1QnTSmfioRGNDqDGUTSjfRnIsx+0wckXNN8GDedV0tEp6z6g0/FL06yD8xIWQNeYWU4iku/d+O53owbfQKMBj+2B2nQtB6hYVmlCoG9CeL5DMYOj3Uvu77NP/0erj6mfyFTkvvRNjKA6ZhSjYHsA+CQlyEXkbIqpnco0B95HgCcA/SojKJL2lRZ9es+3AfTHuiSLLu34tQC09tEmPr0l09YN/OkXc4+Bg0ADYGIMGAPGQK9m4DcfI+Ydh7qPtwAAAABJRU5ErkJggg==); --s-trash: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEQAAABMCAYAAADUQBHfAAAAAXNSR0IArs4c6QAAAGxlWElmTU0AKgAAAAgABAEaAAUAAAABAAAAPgEbAAUAAAABAAAARgEoAAMAAAABAAIAAIdpAAQAAAABAAAATgAAAAAAAAEgAAAAAQAAASAAAAABAAKgAgAEAAAAAQAAAESgAwAEAAAAAQAAAEwAAAAAklIjpQAAAAlwSFlzAAAsSwAALEsBpT2WqQAABjNJREFUeAHtWzuoHkUUvtFofIuJWAiSEAtBrhAhYGGUFIKtEoigjYUgIlpZCUIgYJMmoEUKISQQgqYJIggStBWiKGkkMUEkKBYKvt+PfJ/8B45fzuzM7OPfvdcdOMzszHl8882Z2f3v7l1ZmcvMwMzAzMDMwMzAUAxsGMqx83sl2tshWyBXu/5c80cofAX5Mqe4VsbvBdDXId9D/ukgn8N2P2QzZM2W54H8D0gXItT2IvztWIuMPNozEZ6YL+CbW2+wwv3dZ7kCzt6C3NKnU+frxkX7lOvrtdn3oXof0L0vCP/G9UHIUci3Mpa6JC4exPsgD0B84ZmyzXdMuf0MwPkUZ/tAB8DXwPZs4HOwA5Yp3me5NXB2POgr7foViicD5cHOkb4Jic6kn4MJ1XRF9htrHNTo9k1ITexJ6s6EyLLMhAgh0W33bugcgqxConFx8Z9L3hUovvyAi798R2W7L598cubzy9MQYiouH0BTb53r6frlJiaiLXNnk8E6GNveNIeIkMNNBmt8jE/NR5vmkDojHoGRP0PuwvUT4ugYrvkUOZVCfMTpyz5ckASW3yHvQk7zomt5CA70HNnb1WnP9u8Ixj/b+I+2TOSHf73ScoN2jHyteKruJIa9lJDIuf0UN19j10pItIhZjKWERM4VQDbYwAqKJ8KchdCFkKYM4WHNAy73M50++CCY+7G2DTq3Q5rK9TLYihDxkbzchBE9VF9Naq+svLHQ5y9V/QOPma2iwT8Y0e/HkGshUXkRndTh0+5TkcKi7yfUHuN7Dbq9DPG25QMeSXjlavNWZ7qvJPRecjrU3ZXQ+9Tp8U4SFWa6j0l/b0aKub7SLUM/moK6Zy0WV9I/39xkA1Iz63zRaxvz9vZMYWNWc7v4mOxXvKbbWNcQoneaFCFcHWaTldREbTxXe/vfEsp6flBtcEI0QNOh6oHrr9/EnJLdJYREi6N4kwH8QE2GaIAIhPn2hPgJ2XhN7V9/er/eR4RF8Xr9ZLuGEN0ypRnShZCrgNxjnBQhyni0Ksa8B95ly6it92uxWE/+DOHrAytdMkRtvV/zzzpaHF1Ar59s+3RMKi0GNADBpp4w/UrqpHJx/Ljaer9eLyJEt7jXT7ZrCIkCREAYzAPXtE+CCQa6EKILGLi/vKuGkChA6mD1hOikLkeR7lFb79dbTeIMIaD/dYZEW2YqGRItTJTRPqvCdtctEwFhIJ/amvYhkESn2nq/3iTCMQohJRnCJ0394eUn09TWAzlFyChnSLRlopXhBPV5QVe6iQQ/pnbq13QVB39x/2KDNXXXLVOSIcSjEyvFqHapDFFCWm0XgupKiAKxiSpwTX3Ty9WTJqRmyyghOrEcETaudurX9PQMGS1DSrfMusyQiPXSLaMrbSubq9UulSGKI8Kai/XveM0ZwleDesqXZohOrAgclNRuUoRwEsq8roxNVIG33TJqp34Zjx/6KXGK03Bl65oMoTMNlMoQzSQFnAW2UFA79Uu1aFEUZ2m8qtsunWqgCAz1dCV1YtQpKWqnfukjwhDdEUviVROigSIwDKzANfWLwEGpLSG6cKXxqgnRQKkto4ToxEoBqp36pR99BmGf4mRfUel6hiwzQ/QFmE0wwrA0QtpuGV1pm0yu9nb+baC3G5UQZZ63vOitvaa2n5ifTK7t7dSn2U6KEIKKzhEF3/ZQ9Xbq0wgZ9QzRLUNQ0Qrp84J/HWkT4Zngi15zzNupT7ON4msmm2627nqoMkCUIZ+hnx/DWDlnDVefcW2u/ll3bU1v95F1Sh0REi2cmMWXqRdNsXZ8O4sA8a9VuyH8dPMTCL8o0nICHY9DViH8uIX/YKjlBXSch/AsOaSDi+sofusMScRIdj+GEaa2l4eT2ssZOCh4iO22tqH72DI3tw3ek53/wshcts6QWkK+toiu3uHaYzTvkaD8+I4f+y2lbEEU/biNq8FPK8coTyKo375spw7fIny1h+o38PohZKfzzueA05DXIDwACWrowg9p7ofsCQK9HfQN2sX/OtBVmco17253DDr7wDnfwvE2ORUSPI5nA7xL6boOUY5PiBQ+2D23lJlngjyI8SOQCxCe7H61hm5/h3j8JPwAZCtkLjMDMwMzA6MzcAnwRB8+Z45eEAAAAABJRU5ErkJggg==); --s-video: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFgAAAA8CAYAAADi8H14AAAAAXNSR0IArs4c6QAAAGxlWElmTU0AKgAAAAgABAEaAAUAAAABAAAAPgEbAAUAAAABAAAARgEoAAMAAAABAAIAAIdpAAQAAAABAAAATgAAAAAAAAEgAAAAAQAAASAAAAABAAKgAgAEAAAAAQAAAFigAwAEAAAAAQAAADwAAAAA6ckyRgAAAAlwSFlzAAAsSwAALEsBpT2WqQAABORJREFUeAHtm1vIFVUYhjU1UygtU1CCDLTEylLMQ6VlqCFRoCVeSBBpIpSCIkagN95VoEUXQVZ0YTde2IVUpKlhhGldCAmiGVggHsoTnvKYz+vv4PD5/XvP7Fm//0yzPniZtb611rfe9e7Z67Bndpcu0aICUYGoQFQgKhAViApEBUqoQNeAnLoTqx+4G4SMm4fiv1T+B5zK06jMdadA7mOwB1wB/5UEZ+CxCSwD94HK2UQY/wrKImgjHhfguRr0BZWwJbC8BBoNqoxl++D8SNkVfquCwqY/7APwH3grRc6zGI2F2E+gm0PwCL51YDs4BDpjkelBv1pgHwZTwQTg2Q84J3kFTXx3UD4fTAf3gF3gA6AxBzEtGum7QenLYDlQ52WzMRDS4ms5Kz85J9nR1P/DiaWpcmbOWG51kfWIvubWLo9TC9teYLl/k4PiLOqec2IkMY9TdmeOeG7Vd50OvnJrls853uGubdztGajq25ll+zkjQ6yGVX6kNPnEkuuEhi3KVbjN4f90A4o9KVvjtEnGbq/aWbl2m+u92TnEuHQHiHRVbIND1I4pqdKfxGYwO3Gkrn+RXpXKJ0l9IK5lFVirZtp+J6MJviq22yGqHYe14Ti0K3jSFpDXDuoJsMIpa9eVVWA7Xx1rN2I5Czy+dkzPQ13fygecIXyO7zmg7aimh8yWVWAbUMfPKlkzvm8ymK/BXWZQl8kvBnNAsximaVu2u+utj1OHJs2pC5whn8SnLdp3TllmV50F1t26Hkxz1NIa8yLQQaWQ1Vngt1HOO/ZvxK87VweIwtbqHFy44xIE8MT9CF66o4OIqzHW+Q7W+BO7SEIL3erEEeoaBW57xPQygm4NJWo6Tt0F/g0xXgL706KETNd5Dt6EkDqx7Q8pqI1VZ4G1WzhtBQmdr7PAobV040WBXVnCOaPA4bR0I0WBXVnCOaPA4bR0I9VZ4Nkocr+rSkBnnQV+FB13gKcC6nlTqDoLLDEGAD1/e12ZjrC6CyxN9ejoM7ASeL+w4W7dosA3tFtEUo+N+txwFU/VWWDvN189+NRT5aHFpW2LUGeB30cCwdpDOCTyFFvQSr7OAuuVqKVgLrhoxNM7E9+ChcafO1tngROxtMBparBThha8D8EnQK/GtmStCtyrpd46r1EzvlugNg7oLXhrb+D4HtxrC7Lkswp83gTrZ/Jlz3p89Y+ktO0lI5G3pp3X0xO5/gJ0OMm1lcsq8N/XO0ouD5Jodlckdctwfdwhob97WTuKQ4vbF7aA/GDwM1gLgtsGItpXNvUsqwqmv0nsBpb/yCbk36FcC6Ft5+X1elUhU2c28DZ8Wb8BhTov2PgVh/uxjNzV9qzT3moxjTqFbAStbVDl3ysUteMbD6MLiWm5f5mja72yetCJkcT8k7IeOeK1W1X7wiRo+roO/9B2W3VOQU+6nQdOgjRXpfW1fwzksUFU1kNSG+sEvvGNAml+ymqjqKhpwb5Xq/YirVV2OzgEToFbbbqL9KL4cPAM8HYOuK/9NeBVJVqwqbSZDtTPLvAp0N0dzHTqsZ9ilfI74d87mBodFEgiaw9ZJWHFdTPoDyph2leuB1UQ+QA8F4FcBwTqB7E8c7DXoea7F8CzQAudjpN9QdG4hGjJ9M3SAeIw0HqxBeg3XnsSxRUtKhAViApEBf7vClwFUddAkXZNv9UAAAAASUVORK5CYII=); --s-wifi: url(data:image/png;base64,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); --s-wifi-slash: url(data:image/png;base64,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); --s-xmark: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAA4CAYAAABNGP5yAAAAAXNSR0IArs4c6QAAAGxlWElmTU0AKgAAAAgABAEaAAUAAAABAAAAPgEbAAUAAAABAAAARgEoAAMAAAABAAIAAIdpAAQAAAABAAAATgAAAAAAAAEgAAAAAQAAASAAAAABAAKgAgAEAAAAAQAAAECgAwAEAAAAAQAAADgAAAAA7QhCZQAAAAlwSFlzAAAsSwAALEsBpT2WqQAAAg9JREFUaAXtmktKBDEQhgfX4ilU8HEDEcQHiohXcSEuPImIrgYFTyAuxEMpPlbqX2BBCG063Z2kKkUCRXo6PUl933T3kJDZrJVmoBloBpqBoIFjtN4hrhDLwSvlGjcx9DVijthBJCu76Okb8fMXr6i3EJrKNpJ5Q3COlC/lnaTQL88dc02DaZHgw3OO97H0Cz0XfnW0L+LcE0JaAsE/Iigfv3z4J8Z+3sAXqTM269aSd8J/vzzl945YQyQre+hJk4QQPOWZ7Pl3DWqRIALPIqQliMJLS1ABLyVBFXxpCSrhS0lQDZ9bQhXwuSRUBZ9aQpXwqSRUDT9Vggn4sRJMwQ+VYBKeJezjIDSLPEO7u5LjTrWzzeo4uVJ1aALlArvHZuBZ8hAJ5uCHSDALzxIucODe6v7xOV9osQ697VmE5BpjVucx8GYlDIE3JyEETy+8SwTVDO7W1T8OffC8dB36i6xWQiw8v3hMSRgKb0rCWHgTEqbCVy0hFXyVElLDVyUhF3wVEnLDq5ZQCl6lhNLwqiRIwauQIA0vKkELvIiEVYxKszJ3qsrHkmt4fUvuK2xran2jEJ6ZQhJoW29U6dsoudTRyyfOnSBeOtpKnnrGYKcIyscvXZsn/WuiPtNGab7lqaZNiLyYEdVBgYu67oSDlOMeojPae0uPQ9IdmAmTXEdft4gHxFHCfltXzUAzYNzALznXXjPw3347AAAAAElFTkSuQmCC); }
+</style>
+</head>
+<body>
+<div id="root"><div id="stage"><div class="desk" id="desk"></div></div><aside id="picker"></aside></div>
+<script src="stickers.js"></script>
+<script>
+const SYM = {"apple.logo":{"w":13,"h":17},"arrow.clockwise":{"w":16,"h":18},"arrow.left":{"w":18,"h":14},"arrow.right":{"w":18,"h":14},"battery.75percent":{"w":26,"h":12},"checkmark":{"w":17,"h":15},"checkmark.circle.fill":{"w":18,"h":17},"chevron.down":{"w":17,"h":10},"chevron.left":{"w":12,"h":15},"chevron.right":{"w":12,"h":15},"circle.dashed":{"w":18,"h":17},"doc.on.doc":{"w":19,"h":21},"face.smiling":{"w":18,"h":17},"face.smiling.inverse":{"w":18,"h":17},"gearshape":{"w":19,"h":18},"magnifyingglass":{"w":18,"h":17},"mic":{"w":15,"h":18},"paperplane.fill":{"w":19,"h":18},"person.2.fill":{"w":24,"h":17},"person.fill":{"w":17,"h":16},"phone":{"w":18,"h":17},"plus":{"w":17,"h":15},"return":{"w":20,"h":16},"square.and.pencil":{"w":19,"h":18},"square.grid.2x2":{"w":18,"h":16},"trash":{"w":17,"h":19},"video":{"w":22,"h":15},"wifi":{"w":20,"h":15},"wifi.slash":{"w":20,"h":18},"xmark":{"w":16,"h":14}};
+// ================= edit for each round =================
+const PRODUCT = 'Stickr', VERSION = 'v1', ROUND = 1;
+const DESK = { w: 1440, h: 900 };            // the real screen size
+const SCENES = [['chat', 'In a chat'], ['find', 'Find a sticker'], ['empty', 'Before you type'], ['after', 'After Return'], ['nohit', 'No good match'], ['offline', 'No internet'],
+  ['library', 'All stickers'], ['one', 'One sticker'], ['pack', 'A pack'], ['new', 'New pack'], ['install', 'Pack to WhatsApp'], ['setup', 'First start'], ['settings', 'Settings'], ['today', 'How it is today']];
+const HOWTO = ['Start here: "In a chat". Press ⌥⌘S, type a feeling, press Return.', 'Try müde, wütend, wir müssen reden, party. The demo knows about 150 words, the real app knows all.', 'The smiley in the menu bar opens the library and settings.', 'Notes on one element: open Agentation at the bottom right, click the element, write.'];
+// The design read and dials from tasteskill (design-taste-frontend).
+const READ = 'Redesign of a personal Mac menu bar tool, quiet and native. The stickers are the only colour. Dials: variance 4, motion 3, density 4.';
+const QUOTE = 'rn the version honestly is trash i want it to be better and nicer and cleaner';
+// The picks the user locked. Each round adds the new locks here and in DECISIONS.md.
+const LOCKED = {};
+const BEFORE = {};
+// g: group title, id: key, name: what the user sees, fb: the user's words, note: what it fixes today and where to look,
+// scene: scene to open on hover, hl: CSS selector of what changes, opts: [value, label, help]. The first option is the recommendation.
+const DECISIONS = [
+  { g: 'Finding a sticker', id: 'place', name: '1. Where you ask for a sticker', fb: 'better', note: 'Today a window opens over the chat and takes you out of it.', scene: 'find', hl: '.fi', opts: [
+    ['chat', 'Small panel above the message field', 'The panel sits where you already look. The field is at the bottom, next to the message field. Results grow upward, so nothing jumps.'],
+    ['inline', 'No field: write in WhatsApp, then press ⌥⌘S', 'You write "müde" in the normal message field and press the shortcut. Your words become the sticker. Fewest steps, but Stickr must read and clear the WhatsApp field, so it can break when WhatsApp changes.'],
+    ['centre', 'Middle of the screen, like Spotlight', 'A larger panel in the middle. It works the same in every app, but it covers the chat.'],
+  ] },
+  { id: 'results', name: '2. How the matches look', fb: 'cleaner', note: 'Today: a list of sentences with a small picture, tags and three emojis per row.', scene: 'find', hl: '.fi .res', opts: [
+    ['hero', 'The best one large, six to choose from', 'The large picture is what Return uses. The arrow keys move through the six small ones and the large one follows.'],
+    ['strip', 'One row of five', 'The lowest panel. It covers the least of the chat, but the stickers are small.'],
+    ['grid10', 'Ten, all the same size', 'More choice at once. The best match is only marked by the frame.'],
+    ['list', 'List with descriptions', 'Close to today, but clean. You read more and see less.'],
+  ] },
+  { id: 'ret', name: '3. What Return does', fb: 'better', note: 'Today: Return only copies. Then Esc, ⌘V, Return. And it arrives as a photo.', scene: 'after', hl: '.draft, .msg.new, .note', opts: [
+    ['put', 'Put it in the chat, Return again sends it', 'The sticker waits in the message field. You see it in the right chat before it goes out. Two keys in total: Return, Return.'],
+    ['send', 'Send it at once', 'One key. The button names the person, for example "Send to Mia". A wrong sticker or a wrong chat cannot be stopped.'],
+    ['copy', 'Only copy it', 'Like today, but the panel closes and a short note tells you to press ⌘V. Needs no extra permission.'],
+  ] },
+  { id: 'empty', name: '4. Before you type', fb: 'better', note: 'Today: an empty window with one line of text.', scene: 'empty', hl: '.fi .res, .fi', opts: [
+    ['recent', 'Your last stickers', 'Shortcut and Return sends the last sticker again. No typing.'],
+    ['words', 'Feelings to click', 'Eight words that your stickers cover well. One click searches.'],
+    ['blank', 'Nothing, only the field', 'One thin line. The stickers appear with the first letters.'],
+  ] },
+  { g: 'The library', id: 'lib', name: '5. The library window', fb: 'cleaner', note: 'Today: results, packs, updates and settings are four separate screens. There is no place that shows all stickers.', scene: 'library', hl: '.sb, .tabs, .shelf', opts: [
+    ['side', 'Packs at the side, stickers next to them', 'Like Photos on the Mac. You can drag a sticker onto a pack.'],
+    ['tabs', 'Packs as pictures at the top', 'Like the sticker tray in WhatsApp. More room for stickers, but many packs need a second look.'],
+    ['shelves', 'One long page, one row per pack', 'You see something of each pack without a click. All stickers come after the packs.'],
+  ] },
+  { id: 'one', name: '6. A click on a sticker', fb: 'cleaner', note: 'Today: a form with five fields and nine inputs for each sticker.', scene: 'one', hl: '.popv, .insp, .big1 .dt', opts: [
+    ['pop', 'Small card next to the sticker', 'Picture, one sentence that you can change, and the packs. The grid stays where it is.'],
+    ['insp', 'Column on the right', 'The same content in a fixed place. Good for going through many stickers, but the grid gets narrower.'],
+    ['large', 'Large, with left and right', 'One sticker fills the window. The arrow keys go to the next one.'],
+  ] },
+  { id: 'make', name: '7. How you make a pack', fb: 'confusing and having bad ux', note: 'You wrote this about sorting stickers into groups. Today: a name dialog, a rule, then "Rebuild".', scene: 'new', hl: '.sf.wide, .sg, .pickbar', opts: [
+    ['say', 'Write what belongs in it, see it at once', 'You type "cats" and the stickers appear. Click one to leave it out. New stickers that fit join by themselves.'],
+    ['suggest', 'Stickr suggests packs, you click one', 'No typing. Stickr looks for groups in your library. This part is new work: the app cannot do it yet.'],
+    ['pick', 'Click the stickers yourself', 'Full control, most clicks. New stickers do not join by themselves.'],
+  ] },
+  { g: 'The look', id: 'look', name: '8. Colour and surface', fb: 'nicer', note: 'Today: green-grey boxes with a border around everything. Press D to see each one in dark.', scene: 'find', hl: '.fi', opts: [
+    ['glass', 'Mac glass, one green', 'The panel lets the chat shine through, like Spotlight on this macOS. Green only for the button that acts.'],
+    ['solid', 'Plain and solid, black buttons', 'No see-through, smaller corners, no colour at all. Only the stickers have colour.'],
+    ['ink', 'Finder always dark', 'The finder is black in light mode too, so it stands out from WhatsApp. The library follows the system.'],
+  ] },
+];
+
+// ================= demo data (invented) =================
+const STK = window.STICKERS, byId = Object.fromEntries(STK.map(s => [s.id, s])), IDS = STK.map(s => s.id);
+const PEOPLE = { mia: ['Mia', '#c26d8f', 1], kueche: ['WG Küche', '#5c8f6b', 2], jonas: ['Jonas', '#5b7fae', 1], sport: ['Fußball Donnerstag', '#b0803f', 2], tante: ['Tante Ruth', '#8a72b0', 1] };
+function fresh() {
+  return {
+    f: { open: false, q: '', shown: '', sel: 0 }, chat: 'mia', text: '', draft: null, clip: null, note: null, online: true, menu: false, anim: false,
+    recent: [24, 33, 12, 25, 39, 20, 35, 16, 38, 28],
+    msgs: {
+      mia: [{ t: 'Bist du schon fertig mit der Präsentation?', at: '14:02' }, { me: 1, t: 'fast', at: '14:03' }, { t: 'die ist MORGEN', at: '14:03' }, { t: 'um 9', at: '14:03' }, { me: 1, t: 'ich weiß', at: '14:05' }, { s: 5, at: '14:05' }, { t: 'wie geht es dir damit', at: '14:06' }],
+      kueche: [{ t: 'Wer hat den Müll rausgebracht?', at: '12:40' }, { t: 'niemand', at: '12:41' }], jonas: [{ t: 'Freitag 20 Uhr?', at: '11:15' }], sport: [{ t: 'Halle ist heute zu', at: 'gestern' }], tante: [{ t: 'Danke für die Karte, mein Schatz', at: 'gestern' }],
+    },
+    win: null, view: 'all', packId: null, lq: '', one: null, nq: '', out: [], pick: [], nname: '', sheet: null, wad: null, toast: null, fade: false,
+    packs: [
+      { id: 'cats', name: 'Cats', rule: 'Every sticker with a cat', pins: [], out: [], wa: 'new', n: 2 },
+      { id: 'react', name: 'Reactions', rule: 'Shock, doubt, side-eye, approval', pins: [], out: [], wa: 'yes' },
+      { id: 'work', name: 'Work stress', rule: 'Deadlines, too much work, being late', pins: [], out: [], wa: 'yes' },
+      { id: 'party', name: 'Weekend', rule: 'Drinks, dancing, celebrating', pins: [], out: [], wa: 'no' },
+      { id: 'nice', name: 'Be nice', rule: 'Comfort, love, saying sorry', pins: [], out: [], wa: 'no' },
+    ],
+    desc: {}, setup: { read: 0, put: 0, key: 0, val: '' }, set: { login: true, adv: false, rec: false, keys: '⌥⌘S', every: 0 }, old: 'results',
+  };
+}
+
+// ================= stand-in for the search by meaning =================
+const K = {}; const k = (words, tags) => words.split(' ').forEach(w => { K[w] = tags.split(','); });
+k('stress stressed gestresst überfordert abgabe deadline deadlines klausur prüfung präsentation', 'stress,panic,deadline,cortisol,typing,late'); k('müde tired erschöpft kaputt schlafen fertig', 'tired,sigh,disappointed,unimpressed');
+k('wütend sauer angry mad wut genervt aggro', 'angry,rage,mad,fight,threat'); k('spät late zeit time beeil hurry eile', 'late,hurry,time,rushed'); k('lachen haha lol lustig witzig funny laugh', 'laughing,funny,giggle,amused');
+k('ja yes jo ok okay passt klar agree agrees approve approval gut good super top stimmt daumen', 'thumbs up,approve,ok,nice'); k('nein no nope nö egal whatever', 'unimpressed,whatever,skeptical,leaving'); k('danke thanks merci', 'heart,love,praying,cute');
+k('bitte please pls', 'please,asking,praying,shy'); k('liebe love lieb herz verliebt', 'love,heart,cute,aww,loving'); k('süß suess cute aww', 'cute,aww,bows,love'); k('katze katzen cat cats kitty', 'cat'); k('hund hunde dog dogs', 'dog,puppy'); k('emoji emojis smiley', 'emoji');
+k('traurig sad schade', 'sad,comfort,disappointed,sad-cute'); k('sorry entschuldigung tut leid comfort trost umarmung hug', 'comfort,sorry,pat,there there,shy'); k('party feiern feier celebrate celebrating wochenende weekend freitag friday', 'party,celebrate,dance,weekend,cheers,joyful');
+k('tanzen dance dancing', 'dance,joyful'); k('trinken drink drinks bier wein prost cheers aperol', 'drinks,cheers,aperol'); k('arbeit arbeiten work working job büro coding programmieren', 'working,typing,computer,busy,coding'); k('hallo hi hey moin hello', 'hello,greeting,welcome'); k('tschüss bye ciao', 'leaving,whatever,shaka');
+k('schock shock shocked krass omg wtf was hä wow surprised', 'shocked,gasp,speechless,omg,startled,confused'); k('böse evil fies plan', 'evil,villain,plotting,sinister'); k('klugscheißer besserwisser streber nerd actually eigentlich', 'nerd,actually,correction,glasses,pedantic');
+k('verdächtig sus suspicious komisch hmm side-eye', 'suspicious,side-eye,hmm,judging'); k('zweifel doubt glaub really wirklich echt skeptisch', 'skeptical,doubt,really,squint'); k('ruhig ruhe chill entspannt relax calm', 'calm,relaxed,chill,low'); k('reden talk ernst serious problem', 'talk,serious,uh-oh,caught,skeptical,side-eye,suspicious,guilty');
+k('stolz geschafft fertig done tada', 'ta-da,celebrate,welcome'); k('kämpfen fight streit', 'fight,chair,threat,angry'); k('suchen search wo looking', 'searching,scanning,peek,lurking'); k('hase rabbit', 'rabbit'); k('peinlich awkward', 'awkward,caught,shy,innocent'); k('judging arrogant', 'judging,smirk,smug'); k('awake warten wait waiting', 'waiting,time');
+const STOP = new Set('ich du er sie wir ihr der die das ein eine mir mich dir dich ist bin und oder zu so the a an i you we it to too much with that this is are be being of in on for need every sticker stickers mit wegen all have has not müssen muss mal doch saying'.split(' '));
+const rankMemo = {};
+function rank(q) {
+  q = q.toLowerCase().trim(); if (rankMemo[q]) return rankMemo[q];
+  const words = q.split(/[^\p{L}\p{N}-]+/u).filter(w => w.length > 1 && !STOP.has(w));
+  const res = IDS.map(id => {
+    const s = byId[id], text = (s.c + ' ').toLowerCase(), pic = (s.x || '').toLowerCase(); let v = 0;
+    for (const w of words) {
+      const key = K[w] ? w : w.length > 2 ? Object.keys(K).find(x => x.startsWith(w)) || Object.keys(K).find(x => x.length > 3 && w.startsWith(x)) : null;
+      let best = 0;
+      if (s.t.includes(w)) best = 3.4; else if (w.length > 2 && s.t.some(t => t.startsWith(w))) best = 2.6;
+      if (key) K[key].forEach((t, i) => { if (s.t.includes(t)) best = Math.max(best, 3.2 - i * .3); });
+      if (new RegExp('(^|\\W)' + w.replace(/[^\p{L}\p{N}]/gu, '.')).test(text)) best = Math.max(best, 2);
+      v += best; if (pic && w.length > 2 && pic.includes(w)) v += 4;
+    }
+    return [id, v];
+  }).filter(r => r[1] > 0).sort((a, b) => b[1] - a[1] || a[0] - b[0]);
+  return (rankMemo[q] = res);
+}
+const TAGS = {}; STK.forEach(s => s.t.forEach(t => { TAGS[t] = (TAGS[t] || 0) + 1; }));
+// Stickers that share the most tags with a group of stickers.
+function similar(ids, skip) {
+  const w = {}; ids.forEach(id => byId[id].t.forEach(t => { w[t] = (w[t] || 0) + 1 / TAGS[t]; }));
+  return IDS.filter(id => !skip.includes(id)).map(id => [id, byId[id].t.reduce((a, t) => a + (w[t] || 0), 0)]).filter(r => r[1] > 0).sort((a, b) => b[1] - a[1]).map(r => r[0]);
+}
+// Always fills the panel: the best matches first, then the nearest others.
+function matches(q, n) {
+  const r = rank(q).map(x => x[0]); if (!r.length) return { ids: [28, 18, 1, 31, 25, 4, 10, 37, 22, 13].slice(0, n), weak: true };
+  const near = r.length < n ? similar(r.slice(0, 2), r) : []; const rest = IDS.filter(i => !r.includes(i) && !near.includes(i));
+  return { ids: [...r, ...near, ...rest].slice(0, n), weak: false };
+}
+const ruleHits = rule => rank(rule).filter(x => x[1] >= 1.9).map(x => x[0]);
+const members = p => [...new Set([...p.pins, ...(p.hand ? [] : ruleHits(p.rule))])].filter(id => !p.out.includes(id)).slice(0, 30);
+const parts = p => { const ok = members(p).filter(id => !byId[id].bad); return { still: ok.filter(id => !byId[id].a), moving: ok.filter(id => byId[id].a), bad: members(p).filter(id => byId[id].bad) }; };
+
+// ================= the app =================
+const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+let DRAWN_ON = location.hash.includes('&invented');
+const srcOf = id => (DRAWN_ON || S.drawn ? window.INVENTED(id) : `../../mockup/stickers/s${String(id).padStart(2, '0')}.webp`);
+const descOf = id => A.desc[id] ?? byId[id].c;
+const pic = id => `<img class="st" src="${srcOf(id)}" alt="${esc(byId[id].c)}" decoding="sync" draggable="false">`;
+const ic = (n, px = 14) => { const s = SYM[n], r = px / Math.max(s.w, s.h) ; return `<i class="ic" style="--m:var(--s-${n.replace(/\./g, '-')});width:${(s.w * r).toFixed(1)}px;height:${(s.h * r).toFixed(1)}px"></i>`; };
+const lights = () => '<div class="lights" data-os><button data-a="close" aria-label="Close"></button><button data-a="close" aria-label="Minimise"></button><button aria-label="Zoom"></button></div>';
+function deskClass() { return `look-${C('look')} ${isDark() ? 'dk' : ''}`; }
+const isDark = () => (/&dark/.test(location.hash) ? true : /&light/.test(location.hash) ? false : S.dark ?? matchMedia('(prefers-color-scheme: dark)').matches);
+
+const COUNT = { hero: 6, strip: 5, grid10: 10, list: 4 };
+function fids() { const n = COUNT[C('results')], q = fq().trim(); if (!q) return C('empty') === 'recent' ? { ids: A.recent.slice(0, n) } : { ids: [] }; return matches(q, n); }
+const fq = () => A.f.shown;
+function finder() {
+  const f = A.f; if (!f.open) return '';
+  const place = C('place'), kind = C('results'), r = fids(), sel = Math.min(f.sel, r.ids.length - 1);
+  let res = '';
+  if (r.ids.length) {
+    const tl = r.ids.map((id, i) => `<button class="tl ${i === sel ? 'sel' : ''}" data-fi="${i}" title="${esc(descOf(id))}">${pic(id)}</button>`).join('');
+    res = kind === 'hero' ? `<div class="res hero"><button class="big" data-a="return" title="${esc(descOf(r.ids[sel]))}">${pic(r.ids[sel])}</button><div class="tiles">${tl}</div></div>`
+      : kind === 'list' ? `<div class="res rows">${r.ids.map((id, i) => `<button class="rw ${i === sel ? 'sel' : ''}" data-fi="${i}">${pic(id)}<span>${esc(descOf(id))}</span></button>`).join('')}</div>`
+        : `<div class="res ${kind}"><div class="tiles">${tl}</div></div>`;
+  } else if (!fq().trim() && C('empty') === 'words') res = `<div class="res words">${['müde', 'wütend', 'ja', 'nein', 'danke', 'krass', 'party', 'sorry'].map(w => `<button class="chip" data-word="${w}">${w}</button>`).join('')}</div>`;
+  const msg = !A.online ? `<div class="say">${ic('wifi.slash')}No internet. Stickr compares words only.</div>` : r.weak ? '<div class="say">Nothing fits well. These come closest.</div>' : '';
+  const label = { put: 'Put in chat', send: `Send to ${PEOPLE[A.chat][0]}`, copy: 'Copy' }[C('ret')];
+  const go = `<button class="go" data-a="return" ${r.ids.length ? '' : 'disabled'}>${label}${ic('return', 13)}</button>`;
+  const field = place === 'inline' ? `<div class="fi-q"><span class="hint">${r.ids.length ? `${ic('arrow.left', 13)}${ic('arrow.right', 13)} Other stickers` : 'Write a feeling in the message field'}</span>${go}</div>`
+    : `<div class="fi-q">${ic('magnifyingglass', 15)}<input id="f-in" value="${esc(f.q)}" placeholder="How do you feel?" autocomplete="off" spellcheck="false" aria-label="Describe a sticker">${go}</div>`;
+  const cls = `fi dark-part at-${place === 'centre' ? 'centre' : 'chat'} ${A.anim ? 'in' : ''}`;
+  return `<div class="${cls}" data-area="finder" role="dialog" aria-label="Find a sticker">${place === 'centre' ? field + msg + res : msg + res + field}</div>`;
+}
+function whatsapp() {
+  const c = PEOPLE[A.chat], av = p => `<span class="av" style="--av:${p[1]}">${ic(p[2] === 1 ? 'person.fill' : 'person.2.fill', p[2] === 1 ? 18 : 22)}</span>`;
+  const list = Object.entries(PEOPLE).map(([id, p]) => { const m = A.msgs[id][A.msgs[id].length - 1]; return `<button class="wa-c ${id === A.chat ? 'on' : ''}" data-chat="${id}">${av(p)}<span><b>${p[0]}</b><small>${m.at}</small><p>${m.s ? 'Sticker' : esc(m.t)}</p></span></button>`; }).join('');
+  const msgs = A.msgs[A.chat].map(m => (m.s ? `<div class="msg s ${m.me ? 'me' : ''} ${m.new ? 'new' : ''}">${pic(m.s)}<small>${m.at}</small></div>` : `<div class="msg ${m.me ? 'me' : ''}">${esc(m.t)}<small>${m.at}</small></div>`)).join('');
+  const inline = C('place') !== 'centre';
+  return `<div class="wa" data-os><div class="wa-l"><div class="lights" style="padding:0 10px"><button tabindex="-1"></button><button tabindex="-1"></button><button tabindex="-1"></button></div><h3>Chats</h3>${list}</div>
+    <div class="wa-r"><div class="wa-h">${av(c).replace('class="av"', 'class="av" ')}${c[0]}<span class="r">${ic('video', 18)}${ic('phone', 16)}${ic('magnifyingglass', 16)}</span></div><div class="wa-m">${msgs}</div>
+    <div class="wa-f" style="position:relative">${ic('plus', 17)}<div class="wa-i">${A.draft ? `<div class="draft">${pic(A.draft)}<button data-a="undraft" aria-label="Remove">${ic('xmark', 9)}</button></div>` : ''}<input id="wa-in" value="${esc(A.text)}" placeholder="${A.draft ? 'Return sends it' : 'Message'}" autocomplete="off" spellcheck="false"></div>${A.draft || A.text ? `<button class="wa-send" data-a="wasend" aria-label="Send">${ic('paperplane.fill', 16)}</button>` : ic('mic', 18)}${inline ? finder().replace('class="fi', 'data-app class="fi') : ''}</div></div></div>`;
+}
+const cover = p => (members(p)[0] ? pic(members(p)[0]) : ic('face.smiling', 16));
+const tile = (id, i, o = {}) => `<div class="gt ${A.one === id && !o.x ? 'sel' : ''} ${o.off ? 'off' : ''}" style="--n:${i}" role="button" tabindex="0" data-st="${id}" ${o.act ? `data-act="${o.act}"` : ''} draggable="${o.act ? 'false' : 'true'}" title="${esc(descOf(id))}">${pic(id)}${o.x ? `<button class="x ${o.xon ? 'on' : ''}" data-x="${o.x}" data-id="${id}" title="${o.tip}" aria-label="${o.tip}" tabindex="-1">${ic(o.xi, 10)}</button>` : ''}</div>`;
+const grid = (ids, o) => `<div class="gr ${A.fade ? 'fade' : ''}">${ids.map((id, i) => tile(id, i, typeof o === 'function' ? o(id) : o)).join('')}</div>`;
+const search = () => `<label class="sf">${ic('magnifyingglass', 13)}<input id="lq" value="${esc(A.lq)}" placeholder="Search" autocomplete="off" spellcheck="false">${A.lq ? `<button class="ib" style="width:18px;height:18px;margin-right:-3px" data-a="lqx" aria-label="Clear">${ic('xmark', 9)}</button>` : ''}</label>`;
+const newBtn = `<button class="bt" data-a="new">${ic('plus', 11)}New pack</button>`;
+const packBtn = p => (p.wa === 'yes' ? `<button class="bt" disabled>${ic('checkmark', 11)}In WhatsApp</button>` : `<button class="bt p" data-a="install" ${parts(p).still.length < 3 && parts(p).moving.length < 3 ? 'disabled' : ''}>${p.wa === 'new' ? 'Update in WhatsApp' : 'Add to WhatsApp'}</button>`);
+function mainView() {
+  const kind = C('lib'), back = kind === 'side' ? '' : `<button class="ib" data-a="all" aria-label="Back" style="margin-left:-6px">${ic('chevron.left', 13)}</button>`;
+  if (A.view === 'pack') {
+    const p = A.packs.find(x => x.id === A.packId) || A.packs[0], m = members(p), maybe = m.length ? similar(m, m).slice(0, 7) : [];
+    return `<div class="tb">${kind === 'shelves' ? back : ''}<input class="ttl" id="pname" value="${esc(p.name)}" aria-label="Pack name" spellcheck="false"><span class="sp"></span><button class="ib" data-a="delpack" title="Delete pack" aria-label="Delete pack">${ic('trash', 14)}</button>${packBtn(p)}</div>
+      ${p.hand ? '' : `<label class="sf wide">${ic('magnifyingglass', 14)}<input id="rule" value="${esc(p.rule)}" placeholder="What belongs in this pack?" autocomplete="off" spellcheck="false"></label>`}
+      <div class="sc" data-scroll="pack">${m.length ? grid(m, { x: 'out', xi: 'xmark', tip: 'Take out' }) : '<p class="none">Nothing fits this yet. Write it another way, or drag stickers here.</p>'}${maybe.length ? `<div class="h3">Could fit too</div>${grid(maybe, { x: 'add', xi: 'plus', tip: 'Add', act: 'add' })}` : ''}</div>`;
+  }
+  if (A.view === 'new') {
+    const mk = C('make');
+    if (mk === 'suggest' && !A.nq) {
+      const sug = [['Judging you', 'side-eye judging doubt'], ['Shocked', 'shock'], ['Done with today', 'müde egal'], ['Emojis', 'emoji'], ['Hello', 'hallo'], ['Party', 'party tanzen prost']];
+      return `<div class="tb">${back}<h2>New pack</h2><span class="sp"></span></div><div class="sc" data-scroll="new"><div class="sg">${sug.map(([n, r]) => { const m = ruleHits(r); return `<button class="sgc" data-sug="${esc(n)}" data-rule="${esc(r)}"><span class="fan">${m.slice(0, 4).map(pic).join('')}</span><b>${n}<span>${m.length}</span></b></button>`; }).join('')}</div></div>`;
+    }
+    if (mk === 'pick') return `<div class="tb pickbar">${back}<h2>New pack</h2><input class="sf" id="nname" value="${esc(A.nname)}" placeholder="Name" autocomplete="off" style="padding:0 9px;margin-left:8px"><span class="sp"></span>${search()}<button class="bt p" data-a="make" ${A.pick.length < 3 ? 'disabled' : ''}>${A.pick.length < 3 ? 'Click at least 3' : `Make pack with ${A.pick.length}`}</button></div><div class="sc" data-scroll="new">${grid(A.lq ? rank(A.lq).map(x => x[0]) : IDS, id => ({ act: 'pick', x: 'pick', xi: A.pick.includes(id) ? 'checkmark' : 'plus', xon: A.pick.includes(id), tip: 'Choose' }))}</div>`;
+    const m = A.nq ? ruleHits(A.nq) : [], n = m.filter(i => !A.out.includes(i)).length;
+    return `<div class="tb">${back}<h2>New pack</h2><span class="sp"></span><button class="bt p" data-a="make" ${n < 3 ? 'disabled' : ''}>${n < 3 ? 'Make pack' : `Make pack with ${Math.min(n, 30)}`}</button></div>
+      <label class="sf wide">${ic('magnifyingglass', 14)}<input id="nq" value="${esc(A.nq)}" placeholder="What belongs in this pack? For example: cats" autocomplete="off" spellcheck="false"></label>
+      <div class="sc" data-scroll="new">${m.length ? grid(m, id => ({ act: 'leave', off: A.out.includes(id), x: 'leave', xi: A.out.includes(id) ? 'plus' : 'xmark', tip: A.out.includes(id) ? 'Put back' : 'Leave out' })) : A.nq ? '<p class="none">Nothing fits this. Try another word.</p>' : ''}</div>`;
+  }
+  const found = A.lq ? rank(A.lq).map(x => x[0]) : IDS;
+  const all = found.length ? grid(found, {}) : '<p class="none">Nothing fits this. Try another word.</p>';
+  if (kind === 'shelves' && !A.lq) return `<div class="tb"><h2>Library</h2><span class="sp"></span>${newBtn}${search()}</div><div class="sc" data-scroll="all">${A.packs.map(p => `<button class="h3" data-pack="${p.id}">${esc(p.name)}${ic('chevron.right', 9)}</button><div class="shelf" data-drop="${p.id}">${members(p).slice(0, 8).map((id, i) => tile(id, i)).join('')}</div>`).join('')}<div class="h3">All stickers</div>${all}</div>`;
+  const busy = A.busy ? `<span style="color:var(--fg2)">Describing ${A.busy} of 40</span>` : '';
+  return `<div class="tb">${kind === 'shelves' ? back : ''}<h2>${A.lq ? 'Search' : 'All stickers'}</h2>${busy}<span class="sp"></span>${kind === 'side' ? '' : newBtn}${search()}</div><div class="sc" data-scroll="all">${all}</div>`;
+}
+function detail() {
+  const id = A.one; if (!id || !byId[id]) return '';
+  return `<div class="dt"><div class="pic">${pic(id)}</div><textarea id="desc" aria-label="What it shows" spellcheck="false">${esc(descOf(id))}</textarea><div class="pk">${A.packs.map(p => `<button class="chip ${members(p).includes(id) ? 'on' : ''}" data-tog="${p.id}" aria-pressed="${members(p).includes(id)}">${esc(p.name)}</button>`).join('')}</div><div class="act"><button class="bt" data-a="copyone">Copy</button><button class="bt" data-a="again" title="Let the model describe it again">Describe again</button></div></div>`;
+}
+function library() {
+  if (A.win !== 'lib') return '';
+  const kind = C('lib'), st = C('one'), nav = (on, attr, cov, name, em = '') => `<button class="nv ${on ? 'on' : ''}" ${attr}><i class="c">${cov}</i>${name}${em}</button>`;
+  const side = kind === 'side' ? `<div class="sb" data-area="sidebar">${lights()}${nav(A.view === 'all', 'data-a="all"', ic('square.grid.2x2', 15), 'All stickers')}<h4>Packs<button class="ib" data-a="new" aria-label="New pack" title="New pack">${ic('plus', 12)}</button></h4>${A.packs.map(p => nav(A.view === 'pack' && A.packId === p.id, `data-pack="${p.id}" data-drop="${p.id}"`, cover(p), esc(p.name), p.wa === 'new' ? `<em>${p.n} new</em>` : '')).join('')}${A.view === 'new' ? nav(true, 'data-a="new"', ic('plus', 12), 'New pack') : ''}<button class="nv end" data-a="settings"><i class="c">${ic('gearshape', 15)}</i>Settings</button></div>` : '';
+  const top = kind === 'side' ? '' : `<div class="wtop" style="height:36px">${lights()}<span style="margin-left:auto"><button class="ib" data-a="settings" aria-label="Settings">${ic('gearshape', 15)}</button></span></div>`;
+  const tabs = kind === 'tabs' ? `<div class="tabs" data-area="tabs"><button class="tab ${A.view === 'all' ? 'on' : ''}" data-a="all" data-centred><i class="c">${ic('square.grid.2x2', 22)}</i><span>All</span></button>${A.packs.map(p => `<button class="tab ${A.view === 'pack' && A.packId === p.id ? 'on' : ''}" data-pack="${p.id}" data-drop="${p.id}" data-centred><i class="c">${cover(p)}</i><span>${esc(p.name)}</span>${p.wa === 'new' ? '<em></em>' : ''}</button>`).join('')}</div>` : '';
+  const showOne = A.one && A.view !== 'new';
+  const over = !showOne ? '' : st === 'pop' ? `<div class="popv" id="popv" data-area="card" role="dialog">${detail()}</div>` : st === 'large' ? `<div class="big1" data-area="large"><button class="ar" data-a="prev" aria-label="Previous">${ic('chevron.left', 18)}</button>${detail()}<button class="ar" data-a="next" aria-label="Next">${ic('chevron.right', 18)}</button><button class="ib cl" data-a="closeone" aria-label="Close">${ic('xmark', 11)}</button></div>` : '';
+  const insp = showOne && st === 'insp' ? `<div class="insp" data-area="inspector"><div class="dt"><button class="ib cl" data-a="closeone" aria-label="Close">${ic('xmark', 11)}</button></div>${detail()}</div>` : '';
+  const main = `<div class="mn" data-area="main">${top}${tabs}<div style="display:flex;flex:1;min-height:0"><div class="mn">${mainView()}</div>${insp}</div></div>`;
+  return `<div class="win" id="libwin" role="dialog" aria-label="Stickr library">${side}${main}${over}${sheet()}${toast()}</div>`;
+}
+const toast = () => (A.toast ? `<div class="toast ${A.toast.undo ? '' : 'solo'}" role="status">${esc(A.toast.t)}${A.toast.undo ? '<button data-a="undo">Undo</button>' : ''}</div>` : '');
+function sheet() {
+  if (!A.sheet) return ''; const p = A.packs.find(x => x.id === A.sheet.id), q = parts(p);
+  const row = (kind, ids, name) => (ids.length >= 3 ? `<div class="part">${pic(ids[0])}<span>${esc(name)}<br><span style="color:var(--fg2)">${ids.length} stickers</span></span>${A.sheet[kind] ? `<span class="done">${ic('checkmark.circle.fill', 15)}Added</span>` : `<button class="bt p" data-inst="${kind}">Add</button>`}</div>` : ids.length ? `<div class="part">${pic(ids[0])}<span style="color:var(--fg2)">Only ${ids.length} ${kind === 'moving' ? 'animated' : 'still'}. WhatsApp needs 3, so ${ids.length === 1 ? 'it stays' : 'they stay'} out.</span></div>` : '');
+  const both = q.still.length >= 3 && q.moving.length >= 3;
+  return `<div class="veil"><div class="sheet" data-area="sheet"><h3>Add ${esc(p.name)} to WhatsApp</h3>${both ? '<p>WhatsApp keeps animated stickers in their own pack, so you confirm twice.</p>' : ''}${row('still', q.still, p.name)}${row('moving', q.moving, `${p.name} animated`)}${q.bad.length ? `<div class="part">${pic(q.bad[0])}<span style="color:var(--fg2)">${q.bad.length} ${q.bad.length === 1 ? 'sticker stays' : 'stickers stay'} out. WhatsApp does not take the file size.</span></div>` : ''}<div class="end"><button class="bt" data-a="sheetx">${(!both || (A.sheet.still && A.sheet.moving)) && (A.sheet.still || A.sheet.moving) ? 'Done' : 'Not now'}</button></div></div></div>`;
+}
+function waDialog() {
+  if (!A.wad) return ''; const p = A.packs.find(x => x.id === A.wad.id), ids = parts(p)[A.wad.kind];
+  return `<div class="wad" data-os><div><b>Add "${esc(p.name)}${A.wad.kind === 'moving' ? ' animated' : ''}" to your stickers?</b><div class="g">${ids.slice(0, 10).map(pic).join('')}</div><small>This is WhatsApp's own window. Stickr cannot confirm it for you.</small><div class="b"><button data-a="wadno">Cancel</button><button class="y" data-a="wadyes">Add to my stickers</button></div></div></div>`;
+}
+function setup() {
+  if (A.win !== 'setup') return ''; const s = A.setup, all = s.read === 2 && s.put === 2 && s.key === 2;
+  const row = (v, title, sub, ctl) => `<div class="rowx ${v === 2 ? 'ok' : ''}">${ic(v === 2 ? 'checkmark.circle.fill' : 'circle.dashed', 18)}<span>${title}<small>${sub}</small></span>${ctl}</div>`;
+  return `<div class="win" role="dialog" aria-label="Start"><div class="bare">${lights()}</div><div class="su" data-area="start"><div><div class="found">${s.read === 2 ? [24, 2, 12, 19, 20, 14, 17, 38].map((id, i) => `<span style="--n:${i}">${pic(id)}</span>`).join('') : ''}</div><h1>Stickr finds your WhatsApp stickers by feeling</h1>
+    ${row(s.read, 'Read your stickers', s.read === 2 ? '40 stickers found' : 'Stickr reads a copy. It never changes WhatsApp.', s.read === 2 ? '' : `<button class="bt" data-a="su-read">${s.read ? 'Reading…' : 'Allow'}</button>`)}
+    ${row(s.put, 'Put stickers into the chat', s.put === 2 ? 'Allowed' : s.put ? 'Switch Stickr on in System Settings. This window stays here.' : 'macOS calls this Accessibility.', s.put === 2 ? '' : `<button class="bt" data-a="su-put">${s.put ? 'Waiting…' : 'Allow'}</button>`)}
+    ${row(s.key, 'Describe your stickers', s.key === 2 ? 'OpenRouter key saved' : 'With an OpenRouter key. Costs about 1 cent for 100 stickers.', s.key === 2 ? '' : `<label class="sf"><input id="su-key" type="password" value="${esc(s.val)}" placeholder="Paste key" autocomplete="off"></label>`)}
+    <div class="ft"><button class="bt p" data-a="su-go" ${all ? '' : 'disabled'}>Show my stickers</button></div></div></div></div>`;
+}
+function settings() {
+  if (A.win !== 'settings') return ''; const s = A.set, sw = (key, l) => `<button class="sw ${s[key] ? 'on' : ''}" data-sw="${key}" role="switch" aria-checked="${!!s[key]}" aria-label="${l}"></button>`;
+  return `<div class="win small" role="dialog" aria-label="Settings"><div class="wtop">${lights()}<b>Settings</b></div><div class="set" data-area="settings">
+    <div class="rowx"><span>Shortcut</span><button class="bt" data-a="rec">${s.rec ? 'Press the new keys' : s.keys}</button></div>
+    <div class="rowx"><span>Open at login</span>${sw('login', 'Open at login')}</div>
+    <div class="rowx"><span>Look for new stickers</span><button class="bt" data-a="every">${['Every 6 hours', 'Every day', 'Every week', 'Only by hand'][s.every]}${ic('chevron.down', 9)}</button></div>
+    <div class="rowx"><span>OpenRouter key</span><input type="password" value="demo-demo-demo" aria-label="OpenRouter key"></div>
+    <button class="rowx" data-a="adv" aria-expanded="${s.adv}"><span style="text-align:left">Models and server</span>${ic(s.adv ? 'chevron.down' : 'chevron.right', 11)}</button>
+    ${s.adv ? `<div class="rowx"><span>Describes stickers</span><input value="z-ai/glm-5.3-flash" aria-label="Description model"></div><div class="rowx"><span>Compares meaning</span><input value="baai/bge-m3" aria-label="Meaning model"></div><div class="rowx"><span>Server</span><input value="openrouter.ai/api/v1" aria-label="Server"></div>` : ''}</div></div>`;
+}
+function app() {
+  if (S.scene === 'today') { const h = isDark() ? 'dark' : 'light', inv = DRAWN_ON || S.drawn ? '&invented' : ''; return `<div data-os><iframe class="old" style="left:24px;top:96px;width:660px;height:520px;color-scheme:${h}" src="../current/index.html#search${inv}" title="Search today"></iframe><iframe class="old" style="left:704px;top:96px;width:712px;height:620px;color-scheme:${h}" src="../current/index.html#${A.old}${inv}" title="Main window today"></iframe><div class="oldnav" style="left:704px;top:54px">${[['results', 'Results'], ['packs', 'Packs'], ['updates', 'Updates'], ['settings', 'Settings'], ['onboarding', 'First start']].map(([k2, n]) => `<button class="chip ${A.old === k2 ? 'on' : ''}" data-old="${k2}">${n}</button>`).join('')}</div></div>`; }
+  const bar = `<div class="mbar" data-os>${ic('apple.logo', 14)}<b>WhatsApp</b><span>File</span><span>Edit</span><span>View</span><span>Chat</span><span>Window</span><span class="r"><button class="tray ${A.menu ? 'on' : ''}" data-a="menu" aria-label="Stickr" title="Stickr">${ic('face.smiling.inverse', 15)}</button>${ic('wifi', 15)}${ic('battery.75percent', 22)}<span>Sun 14:07</span></span></div>`;
+  const menu = A.menu ? `<div class="menu" data-area="menu"><button data-a="find">Find a sticker<span>${A.set.keys}</span></button><button data-a="lib">Library</button><hr><button data-a="settings">Settings…<span>⌘,</span></button><button data-a="quit">Quit Stickr<span>⌘Q</span></button></div>` : '';
+  const note = A.note ? `<div class="note">${pic(A.note)}Copied. Press ⌘V in the chat.</div>` : '';
+  return bar + menu + whatsapp() + (C('place') === 'centre' ? finder() : '') + library() + setup() + settings() + note + waDialog();
+}
+// Runs after each render: things that need the real layout.
+function afterRender() {
+  const p = desk.querySelector('#popv'), w = desk.querySelector('#libwin'); A.anim = false; A.fade = false;
+  if (!p || !w) return; const t = w.querySelector(`.gt[data-st="${A.one}"]`), k2 = desk.getBoundingClientRect().width / desk.offsetWidth; if (!t) { p.style.left = '50%'; p.style.top = '80px'; return; }
+  const a = t.getBoundingClientRect(), b = w.getBoundingClientRect(), x = (a.left - b.left) / k2, y = (a.top - b.top) / k2, tw = a.width / k2;
+  const right = x + tw + 6 + p.offsetWidth < b.width / k2 - 10; p.style.left = (right ? x + tw + 6 : x - p.offsetWidth - 6) + 'px'; p.style.top = Math.max(10, Math.min(y - 10, b.height / k2 - p.offsetHeight - 10)) + 'px';
+}
+function openFinder(q) { const inline = C('place') === 'inline'; A.f = { open: true, q: q ?? (inline ? A.text : ''), shown: q ?? (inline ? A.text : ''), sel: 0 }; A.win = null; A.menu = false; A.note = null; A.one = null; A.anim = true; if (inline && q != null) A.text = q; S.focus = inline ? 'wa-in' : 'f-in'; }
+function doReturn() {
+  const r = fids(); if (!r.ids.length) return; const id = r.ids[Math.min(A.f.sel, r.ids.length - 1)];
+  A.f.open = false; A.recent = [id, ...A.recent.filter(x => x !== id)]; if (C('place') === 'inline') A.text = '';
+  if (C('ret') === 'put') A.draft = id; else if (C('ret') === 'send') sendSticker(id); else { A.clip = id; A.note = id; later('note', 3500, () => { A.note = null; }); }
+  S.focus = 'wa-in';
+}
+function sendSticker(id) { A.msgs[A.chat].forEach(m => { m.new = 0; }); A.msgs[A.chat].push({ me: 1, s: id, at: '14:07', new: 1 }); }
+function waSend() { if (A.draft) { sendSticker(A.draft); A.draft = null; } if (A.text.trim()) A.msgs[A.chat].push({ me: 1, t: A.text.trim(), at: '14:07' }); A.text = ''; S.focus = 'wa-in'; }
+const timers = {}; function later(key, ms, fn) { clearTimeout(timers[key]); const a = A; timers[key] = setTimeout(() => { if (A !== a) return; fn(); render(); }, ms); }
+function say(t, undo) { A.toast = { t, undo }; later('toast', 4200, () => { A.toast = null; }); }
+const snapshot = () => JSON.stringify(A.packs);
+function changePack(id, fn, text) { const old = snapshot(), p = A.packs.find(x => x.id === id); fn(p); if (p.wa === 'yes') { p.wa = 'new'; p.n = 1; } else if (p.wa === 'new') p.n++; if (text) say(text(p), old); }
+function putIn(id, pid) { changePack(pid, p => { p.out = p.out.filter(x => x !== id); if (!members(p).includes(id)) p.pins.push(id); }, p => `Added to ${p.name}`); }
+function takeOut(id, pid) { changePack(pid, p => { p.pins = p.pins.filter(x => x !== id); if (!p.out.includes(id)) p.out.push(id); }, p => `Taken out of ${p.name}`); }
+function makePack(p) { const old = snapshot(); A.packs.push({ id: 'p' + Date.now(), pins: [], out: [], wa: 'no', ...p }); A.view = 'pack'; A.packId = A.packs[A.packs.length - 1].id; A.nq = ''; A.out = []; A.pick = []; A.nname = ''; A.lq = ''; say(`${p.name} is ready`, old); }
+
+// A scene sets the start state of the app.
+function enter(id) {
+  Object.values(timers).forEach(clearTimeout); const keep = A.packs; A = fresh(); A.packs = keep; const inline = C('place') === 'inline';
+  const ask = q => { openFinder(q); if (inline) A.text = q; };
+  if (id === 'find') ask('wir müssen reden'); else if (id === 'empty') openFinder(''); else if (id === 'after') { ask('Stress wegen Präsentation'); doReturn(); }
+  else if (id === 'nohit') ask('Steuererklärung'); else if (id === 'offline') { A.online = false; ask('Katze'); }
+  else if (id === 'library') A.win = 'lib'; else if (id === 'one') { A.win = 'lib'; A.one = 24; } else if (id === 'pack') { A.win = 'lib'; A.view = 'pack'; A.packId = 'cats'; if (!A.packs.some(p => p.id === 'cats')) A.packId = A.packs[0].id; }
+  else if (id === 'new') { A.win = 'lib'; A.view = 'new'; A.nq = C('make') === 'say' ? 'Side-eye and judging' : ''; if (C('make') === 'pick') { A.pick = [19, 35, 14]; A.nname = 'Shocked'; } S.focus = 'nq'; }
+  else if (id === 'install') { A.win = 'lib'; A.view = 'pack'; const p = A.packs.find(x => x.id === 'cats') || A.packs[0]; A.packId = p.id; A.sheet = { id: p.id }; }
+  else if (id === 'setup') A.win = 'setup'; else if (id === 'settings') A.win = 'settings'; else if (id === 'chat') S.focus = 'wa-in';
+  A.anim = false;
+}
+function appClick(t, ev) {
+  const d = t.dataset, a = d.a, sel = A.f.open ? fids().ids : [];
+  if (A.menu && a !== 'menu') A.menu = false;
+  if (d.fi) { const i = +d.fi; if (i === A.f.sel) doReturn(); else { A.f.sel = i; S.focus = C('place') === 'inline' ? 'wa-in' : 'f-in'; } }
+  else if (d.word) { A.f.q = A.f.shown = d.word; A.f.sel = 0; if (C('place') === 'inline') A.text = d.word; S.focus = C('place') === 'inline' ? 'wa-in' : 'f-in'; }
+  else if (d.chat) { A.chat = d.chat; A.draft = null; S.focus = 'wa-in'; }
+  else if (d.old) A.old = d.old;
+  else if (d.x) { const id = +d.id; ev.stopPropagation(); if (d.x === 'out') takeOut(id, A.packId); else if (d.x === 'add') putIn(id, A.packId); else return appClick({ dataset: { st: id, act: d.x } }, ev); }
+  else if (d.act) { const id = +d.st, flip = arr => (arr.includes(id) ? arr.filter(x => x !== id) : [...arr, id]); if (d.act === 'add') putIn(id, A.packId); else if (d.act === 'leave') A.out = flip(A.out); else A.pick = flip(A.pick); }
+  else if (d.st) A.one = A.one === +d.st ? null : +d.st;
+  else if (d.pack) { A.view = 'pack'; A.packId = d.pack; A.one = null; A.lq = ''; }
+  else if (d.tog) { const p = A.packs.find(x => x.id === d.tog); (members(p).includes(A.one) ? takeOut : putIn)(A.one, d.tog); A.toast = null; }
+  else if (d.sug) makePack({ name: d.sug, rule: d.rule });
+  else if (d.inst) A.wad = { id: A.sheet.id, kind: d.inst };
+  else if (d.sw) A.set[d.sw] = !A.set[d.sw];
+  else if (a === 'return') { if (sel.length) doReturn(); }
+  else if (a === 'menu') A.menu = !A.menu;
+  else if (a === 'find') openFinder(); else if (a === 'lib') { A.win = 'lib'; A.f.open = false; } else if (a === 'settings') { A.win = 'settings'; A.f.open = false; } else if (a === 'quit') { A.win = null; A.f.open = false; }
+  else if (a === 'close') A.win = null; else if (a === 'undraft') A.draft = null; else if (a === 'wasend') waSend();
+  else if (a === 'all') { A.view = 'all'; A.one = null; A.lq = ''; } else if (a === 'new') { A.view = 'new'; A.one = null; A.nq = ''; A.out = []; A.pick = []; A.lq = ''; S.focus = C('make') === 'pick' ? 'nname' : 'nq'; }
+  else if (a === 'make') { const w = A.nq.trim(); if (C('make') === 'pick') makePack({ name: A.nname.trim() || 'New pack', rule: '', hand: true, pins: A.pick }); else makePack({ name: w[0].toUpperCase() + w.slice(1), rule: w, out: A.out }); }
+  else if (a === 'delpack') { const old = snapshot(), p = A.packs.find(x => x.id === A.packId); A.packs = A.packs.filter(x => x !== p); A.view = 'all'; say(`${p.name} deleted`, old); }
+  else if (a === 'install') A.sheet = { id: A.packId }; else if (a === 'sheetx') A.sheet = null; else if (a === 'wadno') A.wad = null;
+  else if (a === 'wadyes') { const p = A.packs.find(x => x.id === A.wad.id), q = parts(p); A.sheet[A.wad.kind] = true; A.wad = null; if ((q.still.length < 3 || A.sheet.still) && (q.moving.length < 3 || A.sheet.moving)) p.wa = 'yes'; }
+  else if (a === 'closeone') A.one = null; else if (a === 'prev') step(-1); else if (a === 'next') step(1);
+  else if (a === 'copyone') { A.clip = A.one; say('Copied'); } else if (a === 'again') { delete A.desc[A.one]; say('Described again'); }
+  else if (a === 'undo') { A.packs = JSON.parse(A.toast.undo); if (A.view === 'pack' && !A.packs.some(p => p.id === A.packId)) A.view = 'all'; A.toast = null; } else if (a === 'lqx') { A.lq = ''; S.focus = 'lq'; }
+  else if (a === 'su-read') { A.setup.read = 1; later('read', 700, () => { A.setup.read = 2; }); } else if (a === 'su-put') { A.setup.put = 1; later('put', 1600, () => { A.setup.put = 2; }); }
+  else if (a === 'su-go') { A.win = 'lib'; A.view = 'all'; A.fade = true; A.busy = 6; const tick = () => { A.busy = A.busy + 7 >= 40 ? 0 : A.busy + 7; if (A.busy) later('busy', 500, tick); }; later('busy', 700, tick); }
+  else if (a === 'rec') A.set.rec = !A.set.rec; else if (a === 'every') A.set.every = (A.set.every + 1) % 4; else if (a === 'adv') A.set.adv = !A.set.adv;
+  else return false;
+  return true;
+}
+function shownIds() { return [...desk.querySelectorAll('.gt[data-st]:not([data-act])')].map(e => +e.dataset.st); }
+function step(n) { const ids = shownIds(), i = ids.indexOf(A.one); if (ids.length) A.one = ids[(i + n + ids.length) % ids.length]; }
+function appInput(t) {
+  const v = t.value;
+  if (t.id === 'f-in') { A.f.q = v; later('q', 160, () => { A.f.shown = A.f.q; A.f.sel = 0; }); return false; }
+  if (t.id === 'wa-in') { A.text = v; if (A.f.open && C('place') === 'inline') { later('q', 160, () => { A.f.q = A.f.shown = A.text; A.f.sel = 0; }); return false; } return true; }
+  if (t.id === 'lq') { A.lq = v; A.one = null; if (A.view === 'pack') A.view = 'all'; } else if (t.id === 'nq') { A.nq = v; A.out = []; } else if (t.id === 'nname') { A.nname = v; return false; }
+  else if (t.id === 'rule') { const p = A.packs.find(x => x.id === A.packId); p.rule = v; if (p.wa === 'yes') { p.wa = 'new'; p.n = 1; } } else if (t.id === 'pname') { A.packs.find(x => x.id === A.packId).name = v; if (C('lib') === 'shelves') return false; }
+  else if (t.id === 'desc') { A.desc[A.one] = v; return false; } else if (t.id === 'su-key') { A.setup.val = v; if (v.length > 3) { A.setup.key = 1; later('key', 600, () => { A.setup.key = 2; }); } return false; }
+  else return false;
+  return true;
+}
+// Keys of the app. Returns true when the app used the key.
+function appKey(ev) {
+  const cmd = ev.metaKey || ev.ctrlKey, inApp = !ev.target.closest?.('#picker, #agentation');
+  if (A.set.rec && inApp && !['Meta', 'Alt', 'Shift', 'Control'].includes(ev.key)) { if (ev.key !== 'Escape' && (ev.metaKey || ev.altKey || ev.ctrlKey)) A.set.keys = `${ev.ctrlKey ? '⌃' : ''}${ev.altKey ? '⌥' : ''}${ev.shiftKey ? '⇧' : ''}${ev.metaKey ? '⌘' : ''}${ev.code.replace(/Key|Digit/, '').toUpperCase()}`; A.set.rec = false; return true; }
+  if (ev.altKey && cmd && ev.code === 'KeyS') { if (S.scene === 'today') S.scene = 'chat'; if (A.f.open) A.f.open = false; else openFinder(); return true; }
+  if (cmd && ev.key === ',') { A.win = 'settings'; A.f.open = false; return true; }
+  if (!inApp) return false;
+  if (cmd && ev.code === 'KeyV' && A.clip && !A.f.open && !A.win) { A.draft = A.clip; A.note = null; S.focus = 'wa-in'; return true; }
+  if (ev.key === 'Escape') { if (A.wad) A.wad = null; else if (A.sheet) A.sheet = null; else if (A.menu) A.menu = false; else if (A.one && A.win) A.one = null; else if (A.f.open) { A.f.open = false; S.focus = 'wa-in'; } else if (A.win) A.win = null; else if (A.draft) A.draft = null; else return false; return true; }
+  if (A.wad || A.sheet) return false;
+  if (A.f.open) {
+    const n = fids().ids.length, cols = { hero: 3, strip: 5, grid10: 5, list: 1 }[C('results')], mv = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols }[ev.key];
+    if (mv && n && !ev.altKey && !cmd && !ev.shiftKey) { if (A.f.shown !== A.f.q && C('place') !== 'inline') A.f.shown = A.f.q; const to = Math.min(A.f.sel, n - 1) + mv; if (to >= 0 && to < n) A.f.sel = to; return true; }
+    if (ev.key === 'Enter' && !ev.target.closest('button')) { const now = C('place') === 'inline' ? A.text : A.f.q; if (A.f.shown !== now) { A.f.shown = now; A.f.sel = 0; } doReturn(); return true; }
+    return false;
+  }
+  if (ev.key === 'Enter' && ev.target.id === 'wa-in' && (A.draft || A.text.trim())) { waSend(); return true; }
+  if (ev.key === 'Enter' && ev.target.id === 'nq' && ruleHits(A.nq).filter(i => !A.out.includes(i)).length >= 3) return appClick({ dataset: { a: 'make' } }, ev);
+  if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches('.gt')) return appClick(ev.target, ev);
+  if (A.one && A.win === 'lib' && !ev.target.closest('input, textarea') && /^Arrow(Left|Right)$/.test(ev.key)) { step(ev.key === 'ArrowRight' ? 1 : -1); return true; }
+  return false;
+}
+
+// ================= picker machinery: keep =================
+const KEY = `designr-${PRODUCT}-${VERSION}`;
+let S = null;
+try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+S = S || { c: {}, scene: SCENES[0][0], hover: true };
+DECISIONS.forEach(d => { if (!(d.id in S.c)) S.c[d.id] = d.lock ? LOCKED[d.id] : d.opts[0][0]; });
+let A = fresh(), PV = null;
+const C = id => (S.before && id in BEFORE ? BEFORE[id] : S.c[id]);
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(PV ? { ...S, c: { ...S.c, [PV.id]: PV.orig } } : S)); } catch (e) {} };
+const desk = document.getElementById('desk'), picker = document.getElementById('picker');
+const shot = location.hash.includes('&shot');
+if (shot) document.body.classList.add('shot');
+
+function fit() {
+  const st = document.getElementById('stage').getBoundingClientRect();
+  // Scale so the real window fits, then grow the app to fill the stage: no empty space.
+  // Shots (#scene&shot) keep the exact DESK size.
+  const k = shot ? 1 : Math.min(st.width / DESK.w, st.height / DESK.h, 1);
+  desk.style.width = (shot ? DESK.w : st.width / k) + 'px'; desk.style.height = (shot ? DESK.h : st.height / k) + 'px';
+  desk.style.transform = `scale(${k})`;
+}
+// fade: the old frame stays on top and fades out in 140 ms (hover previews only).
+function render(fade) {
+  if (fade && !shot) {
+    const g = desk.cloneNode(true); g.removeAttribute('id'); g.classList.add('ghost'); g.querySelector('#guides')?.remove();
+    desk.after(g); requestAnimationFrame(() => requestAnimationFrame(() => { g.style.opacity = 0; })); setTimeout(() => g.remove(), 200);
+  }
+  const ae = document.activeElement, was = desk.contains(ae) && ae.id ? { id: ae.id, a: ae.selectionStart, b: ae.selectionEnd } : null;
+  const tops = {}; desk.querySelectorAll('[data-scroll]').forEach(e => { tops[e.dataset.scroll] = e.scrollTop; });
+  desk.className = 'desk ' + deskClass();
+  desk.innerHTML = app();
+  desk.querySelectorAll('[data-scroll]').forEach(e => { if (tops[e.dataset.scroll]) e.scrollTop = tops[e.dataset.scroll]; });
+  const to = S.focus ? { id: S.focus } : was, el = to && !shot && desk.querySelector('#' + CSS.escape(to.id)); S.focus = null;
+  if (el) { el.focus({ preventScroll: true }); if (el.setSelectionRange && el.type !== 'password') { const n = el.value.length; el.setSelectionRange(to.a ?? n, to.b ?? n); } }
+  afterRender();
+  markPreview(); audit(); drawGuides();
+}
+function preset(id) { S.scene = id; S.focus = null; enter(id); save(); renderPicker(); }
+
+const optLabel = d => (d.opts.find(o => o[0] === C(d.id)) || [0, C(d.id)])[1];
+function renderPicker() {
+  const open = DECISIONS.filter(d => !d.lock), locked = DECISIONS.filter(d => d.lock);
+  const radios = d => d.opts.map(([v, l, help], i) => {
+    const tag = d.lock ? (LOCKED[d.id] === v ? '<span class="lk">locked</span>' : '') : i === 0 ? '<span class="rec">recommended</span>' : '';
+    return `<button class="pk-opt ${C(d.id) === v ? 'on' : ''}" data-d="${d.id}" data-v="${v}"><span class="r"></span>${esc(l)}<span class="end">${tag}${help ? `<span class="hq" data-help="${esc(help)}">?</span>` : ''}</span></button>`;
+  }).join('');
+  let h = `<h1>${PRODUCT} ${VERSION} · round ${ROUND}</h1><p class="lede">${open.length} open. Hover an option to see it. ? explains it. The first option is my recommendation.</p><div class="pk-new" style="margin:0 0 14px">You said: <q>${esc(QUOTE)}</q></div>${READ ? `<p class="read">${esc(READ)}</p>` : ''}`;
+  if (Object.keys(BEFORE).length) h += `<div class="pk-ba"><button class="pk-btn ${S.before ? 'on' : ''}" data-a="before">Before</button><button class="pk-btn ${S.before ? '' : 'on'}" data-a="after">After</button><span>B</span></div>`;
+  h += `<div class="pk-notes"><ul>${HOWTO.map(n => `<li>${n}</li>`).join('')}</ul></div>`;
+  h += `<h2>Jump to</h2><div class="pk-scenes">${SCENES.map(([id, n]) => `<button class="pk-btn ${S.scene === id ? 'on' : ''}" data-scene="${id}">${n}</button>`).join('')}</div>`;
+  h += `<button class="pk-tog ${S.hover !== false ? 'on' : ''}" data-a="hover"><i></i>Preview on hover</button><button class="pk-tog ${S.guides ? 'on' : ''}" data-a="guides"><i></i>Alignment guides (G)</button><button class="pk-tog ${S.agt !== false ? 'on' : ''}" data-a="agt"><i></i>Notes on elements (Agentation)</button><div class="pk-audit" id="agt-state">${esc(AGT_MSG)}</div><div class="pk-audit" id="audit"></div>`;
+  h += `<button class="pk-tog ${isDark() ? 'on' : ''}" data-a="dark"><i></i>Dark mode (D)</button><button class="pk-tog ${S.drawn || DRAWN_ON ? 'on' : ''}" data-a="drawn"><i></i>Drawn stickers instead of yours</button>`;
+  h += `<h2>Open</h2>${open.length ? '' : '<p class="lede">Nothing open.</p>'}`;
+  open.forEach(d => { h += `${d.g ? `<h2>${esc(d.g)}</h2>` : ''}<div class="pk-dec"><b>${esc(d.name)}</b>${d.fb ? `<div class="pk-new">You said: <q>${esc(d.fb)}</q></div>` : ''}${d.note ? `<p>${esc(d.note)}</p>` : ''}${radios(d)}</div>`; });
+  if (locked.length) h += `<h2>Locked (${locked.length})</h2>`;
+  if (!S.unlock) {
+    h += locked.map(d => `<div class="pk-lock"><b>${esc(d.name)}</b><span>${esc(optLabel(d))}${C(d.id) !== LOCKED[d.id] ? ' · changed' : ''}</span></div>`).join('');
+    if (locked.length) h += `<button class="pk-btn" style="margin-top:8px" data-a="unlock">Unlock to compare</button>`;
+  } else {
+    h += `<button class="pk-btn" data-a="unlock">Hide the locked options</button>`;
+    locked.forEach(d => { h += `${d.g ? `<h2>${esc(d.g)}</h2>` : ''}<div class="pk-dec"><b>${esc(d.name)}</b>${radios(d)}</div>`; });
+  }
+  h += `<div class="pk-foot"><button class="pk-btn" data-a="copy">Copy my picks</button><button class="pk-btn" data-a="reset">Back to locked picks</button><button class="pk-btn" data-a="demo">Reset demo data</button></div><textarea id="picks" readonly></textarea>`;
+  const top = picker.scrollTop; picker.innerHTML = h; picker.scrollTop = top;
+  document.getElementById('picks').value = picksText();
+  render();
+}
+function picksText() {
+  const line = d => `- ${d.name}: ${optLabel(d)}${d.lock ? (C(d.id) !== LOCKED[d.id] ? ' (changed from the locked pick)' : '') : C(d.id) === d.opts[0][0] ? '' : ' (not the recommendation)'}`;
+  const scene = id => (SCENES.find(x => x[0] === id) || [0, id])[1];
+  const notes = (S.notes || []).map(n => `- ${scene(n.scene)} · \`${n.path}\`${n.text ? ` ("${n.text}")` : ''}: ${n.comment}`).join('\n');
+  return `# ${PRODUCT} ${VERSION} round ${ROUND} picks\n## Open\n${DECISIONS.filter(d => !d.lock).map(line).join('\n') || '- Nothing open'}${DECISIONS.some(d => d.lock) ? `\n## Locked\n${DECISIONS.filter(d => d.lock).map(line).join('\n')}` : ''}${notes ? `\n## Notes on elements\n${notes}` : ''}\n## Notes\n- `;
+}
+// Agentation state line in the picker. The module script at the end sets it.
+let AGT_MSG = '';
+function agtMsg(m) { AGT_MSG = m; const el = document.getElementById('agt-state'); if (el) el.textContent = m; }
+// Notes from Agentation (the module script at the end). They go into the picks text.
+const NOTES = {
+  set(a) { const old = (S.notes || []).find(n => n.id === a.id); S.notes = (S.notes || []).filter(n => n.id !== a.id).concat({ id: a.id, scene: old ? old.scene : S.scene, path: a.elementPath, text: NOTES.text(a), comment: a.comment }); NOTES.done(); },
+  text(a) { let el = null; try { el = document.querySelector(a.elementPath); } catch (e) {} while (el && el !== desk && !el.innerText.trim()) el = el.parentElement; return (a.selectedText || el?.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 60); },
+  del(a) { S.notes = (S.notes || []).filter(n => n.id !== a.id); NOTES.done(); },
+  clear() { S.notes = []; NOTES.done(); },
+  done() { save(); const p = document.getElementById('picks'); if (p) p.value = picksText(); },
+};
+// Hover preview: the option applies while hovered, its scene opens, and the hl elements glow once.
+// Leaving goes back to the pick and to the scene you were on. A click keeps the option and the scene.
+// Only the app renders again, never the picker, so the picker does not move.
+function previewOn(id, v) {
+  if (S.hover === false) return;
+  const d = DECISIONS.find(x => x.id === id); if (!d) return;
+  if (PV && PV.id !== id) previewOff(true);
+  if (!PV) PV = { id, orig: S.c[id], scene: S.scene, A };
+  if (PV.v === v) return;
+  PV.v = v; S.c[id] = v;
+  if (d.scene) { S.scene = d.scene; enter(d.scene); }
+  S.focus = null; render(true);
+}
+function previewOff(silent) { if (!PV) return; S.c[PV.id] = PV.orig; S.scene = PV.scene; A = PV.A; PV = null; S.focus = null; save(); if (!silent) render(true); }
+function markPreview() {
+  const d = PV && DECISIONS.find(x => x.id === PV.id);
+  if (d && d.hl) desk.querySelectorAll(d.hl).forEach(el => el.classList.add('pvhl'));
+}
+// Counter: text sizes, colours and weights in view.
+function audit() {
+  const box = document.getElementById('audit'); if (!box) return;
+  const sz = new Set(), co = new Set(), wt = new Set(), n = {};
+  for (const el of desk.querySelectorAll('*')) {
+    if (el.closest('#guides') || (el.closest('[data-os]') && !el.closest('[data-app]'))) continue;
+    const own = [...el.childNodes].some(x => x.nodeType === 3 && x.textContent.trim()) || (el.matches('input, textarea') && el.value);
+    if (!own) continue;
+    const r = el.getBoundingClientRect(); if (!r.width || !r.height) continue;
+    const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || +cs.opacity === 0) continue;
+    const f = parseFloat(cs.fontSize); sz.add(f); n[f] = (n[f] || 0) + 1; co.add(cs.color); wt.add(cs.fontWeight);
+  }
+  box.innerHTML = `In view: <b>${sz.size}</b> sizes · <b>${co.size}</b> text colours · <b>${wt.size}</b> weights<br>${[...sz].sort((a, b) => b - a).map(f => `${f} px ×${n[f]}`).join(' · ')}`;
+}
+// Alignment guides (G). Areas: [data-area]. Centred items: [data-centred] or .btn.
+// Green: a left edge that 3 or more items share. Blue: a shared right edge. Red: 1 to 5 px off a line.
+const CENTRED = '[data-centred], [data-os]:not([data-app]), .bt, .go, .chip, .x, .ib, .gt, .tl, .big, .hint, .sw, .part';
+function drawGuides() {
+  desk.querySelector('#guides')?.remove(); window.__guides = null;
+  if (!S.guides) return;
+  const k = desk.getBoundingClientRect().width / desk.offsetWidth, dr = desk.getBoundingClientRect();
+  const X = x => (x - dr.left) / k, Y = y => (y - dr.top) / k;
+  let out = '', misses = [], cols = 0;
+  desk.querySelectorAll('[data-area]').forEach(area => {
+    const ar = area.getBoundingClientRect(), L = [], R = [];
+    const vis = r => r.width > 0 && r.height > 0 && r.bottom > ar.top && r.top < ar.bottom;
+    const push = (arr, x, r, what) => arr.push({ x: Math.round(X(x) * 2) / 2, t: Y(r.top), b: Y(r.bottom), l: X(r.left), w: r.width / k, what });
+    const tw = document.createTreeWalker(area, NodeFilter.SHOW_TEXT, { acceptNode: x => x.textContent.trim() ? 1 : 2 });
+    for (let t; (t = tw.nextNode());) {
+      const el = t.parentElement; if (!el || el.closest(CENTRED)) continue;
+      const cs = getComputedStyle(el); if (cs.textAlign === 'center' || cs.textAlign === 'right' || cs.marginLeft === 'auto') continue;
+      const rg = document.createRange(); rg.selectNodeContents(t); const r = rg.getClientRects()[0];
+      if (r && vis(r)) push(L, r.left, r, t.textContent.trim().slice(0, 24));
+    }
+    area.querySelectorAll('input, textarea').forEach(el => {
+      const r = el.getBoundingClientRect(); if (!vis(r) || el.closest(CENTRED)) return;
+      const cs = getComputedStyle(el); push(L, r.left + parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth), r, (el.value || el.placeholder || '').slice(0, 24));
+    });
+    area.querySelectorAll('.ic, svg').forEach(el => {
+      const r = el.getBoundingClientRect(); if (!vis(r) || el.closest(CENTRED)) return;
+      if (!el.previousElementSibling) push(L, r.left, r, 'icon');
+      if (!el.nextElementSibling && !el.nextSibling?.textContent?.trim()) push(R, r.right, r, 'icon');
+    });
+    const group = arr => { const g = []; arr.sort((a, b) => a.x - b.x).forEach(e => { const last = g[g.length - 1]; if (last && e.x - last.x0 <= .75) last.items.push(e); else g.push({ x0: e.x, items: [e] }); }); g.forEach(c => { c.x = c.items.reduce((a, b) => a + b.x, 0) / c.items.length; }); return g; };
+    const lines = (arr, cls) => {
+      const g = group(arr), strong = g.filter(c => c.items.length >= 3);
+      strong.forEach(c => { cols++; out += `<div class="gv ${cls}" style="left:${c.x}px;top:${Y(ar.top)}px;height:${ar.height / k}px"><span>${Math.round(c.x - X(ar.left))}</span></div>`; });
+      g.filter(c => c.items.length < 3).forEach(c => {
+        const near = strong.find(s2 => Math.abs(s2.x - c.x) >= 1 && Math.abs(s2.x - c.x) <= 5); if (!near) return;
+        c.items.forEach(it => { const d = (it.x - near.x).toFixed(1); misses.push({ area: area.dataset.area, what: it.what, x: it.x, off: +d }); out += `<div class="bx" style="left:${it.l}px;top:${it.t}px;width:${Math.max(it.w, 2)}px;height:${it.b - it.t}px"><span>${d > 0 ? '+' : ''}${d}</span></div>`; });
+      });
+    };
+    lines(L, ''); lines(R, 'r');
+    out += `<div class="ol" style="left:${X(ar.left)}px;top:${Y(ar.top)}px;width:${ar.width / k}px;height:${ar.height / k}px"></div>`;
+  });
+  window.__guides = misses;
+  desk.insertAdjacentHTML('beforeend', `<div id="guides">${out}<div class="legend"><b>Alignment guides</b> · G to hide<br>green: shared left edge (3+) · blue: shared right edge<br>red: ${misses.length} item${misses.length === 1 ? '' : 's'} 1 to 5 px off a line · ${cols} lines</div></div>`);
+}
+
+picker.addEventListener('click', ev => {
+  const t = ev.target.closest('button'); if (!t) return;
+  const a = t.dataset.a;
+  if (t.dataset.scene) return preset(t.dataset.scene);
+  if (t.dataset.d) { clearTimeout(PT); PV = null; S.c[t.dataset.d] = t.dataset.v; S.before = false; const d = DECISIONS.find(x => x.id === t.dataset.d); if (d.scene) { S.scene = d.scene; enter(d.scene); } S.focus = null; }
+  else if (a === 'before' || a === 'after') S.before = a === 'before';
+  else if (a === 'hover') S.hover = S.hover === false;
+  else if (a === 'guides') S.guides = !S.guides;
+  else if (a === 'agt') { S.agt = S.agt === false; save(); window.AGT?.set(S.agt, true); }
+  else if (a === 'unlock') S.unlock = !S.unlock;
+  else if (a === 'copy') { navigator.clipboard?.writeText(picksText()); t.textContent = 'Copied'; return; }
+  else if (a === 'reset') { DECISIONS.forEach(d => { S.c[d.id] = d.lock ? LOCKED[d.id] : d.opts[0][0]; }); S.before = false; }
+  else if (a === 'demo') { A = fresh(); enter(S.scene); }
+  else if (a === 'dark') S.dark = !isDark();
+  else if (a === 'drawn') S.drawn = !S.drawn;
+  else return;
+  save(); renderPicker();
+});
+// Hover intent: show an option after 90 ms. The gaps inside one decision keep the preview, so nothing flickers.
+let PT = null;
+picker.addEventListener('mouseover', ev => {
+  const o = ev.target.closest('.pk-opt[data-d]'), blk = ev.target.closest('.pk-dec');
+  clearTimeout(PT);
+  if (o) PT = setTimeout(() => previewOn(o.dataset.d, o.dataset.v), 90);
+  else if (PV && blk && blk.querySelector(`[data-d="${PV.id}"]`)) return;
+  else if (PV) PT = setTimeout(() => previewOff(), 140);
+});
+picker.addEventListener('mouseleave', () => { clearTimeout(PT); previewOff(); });
+desk.addEventListener('click', ev => {
+  const t = ev.target.closest('button, .gt');
+  if (t && !t.disabled && appClick(t, ev)) { save(); render(); return; }
+  if (t) return;
+  // A click beside a menu, a card or the finder closes it.
+  if (A.menu) A.menu = false; else if (A.one && C('one') === 'pop' && !ev.target.closest('.popv')) A.one = null; else if (A.f.open && !ev.target.closest('.fi, .wa-f')) A.f.open = false; else return;
+  render();
+});
+desk.addEventListener('input', ev => { if (!ev.isComposing && appInput(ev.target)) render(); });
+desk.addEventListener('compositionend', ev => { if (appInput(ev.target)) render(); });
+// Drag a sticker onto a pack.
+let DRAG = null;
+desk.addEventListener('dragstart', ev => { const t = ev.target.closest('.gt'); if (!t) return; DRAG = +t.dataset.st; ev.dataTransfer.effectAllowed = 'copy'; ev.dataTransfer.setData('text/plain', 'sticker'); ev.dataTransfer.setDragImage(t.querySelector('img'), 40, 40); });
+desk.addEventListener('dragover', ev => { const t = ev.target.closest('[data-drop]'); desk.querySelectorAll('.drop').forEach(e => e !== t && e.classList.remove('drop')); if (t && DRAG) { ev.preventDefault(); t.classList.add('drop'); } });
+desk.addEventListener('drop', ev => { const t = ev.target.closest('[data-drop]'); if (!t || !DRAG) return; ev.preventDefault(); putIn(DRAG, t.dataset.drop); DRAG = null; render(); });
+desk.addEventListener('dragend', () => { DRAG = null; desk.querySelectorAll('.drop').forEach(e => e.classList.remove('drop')); });
+// Without the local sticker folder (a fresh clone), use the drawn ones.
+desk.addEventListener('error', ev => { if (ev.target.matches?.('img.st') && !DRAWN_ON && !S.drawn) { DRAWN_ON = true; renderPicker(); } }, true);
+document.addEventListener('keydown', ev => {
+  if (!ev.isComposing && appKey(ev)) { ev.preventDefault(); save(); render(); return; }
+  if (ev.target.closest?.('input, textarea') || ev.metaKey || ev.ctrlKey) return;
+  if (ev.key === 'g' || ev.key === 'G') { S.guides = !S.guides; save(); renderPicker(); }
+  else if (ev.key === 'd' || ev.key === 'D') { S.dark = !isDark(); save(); renderPicker(); }
+  else if ((ev.key === 'b' || ev.key === 'B') && Object.keys(BEFORE).length) { S.before = !S.before; save(); renderPicker(); }
+});
+window.addEventListener('resize', () => { fit(); drawGuides(); });
+window.addEventListener('hashchange', () => { const id = location.hash.slice(1).split('&')[0]; if (id) preset(id); });
+fit();
+const scene0 = location.hash.slice(1).split('&')[0];
+if (scene0 && SCENES.some(s => s[0] === scene0)) preset(scene0); else { enter(S.scene); renderPicker(); }
+document.fonts?.ready.then(() => { fit(); drawGuides(); });
+</script>
+<div id="agentation"></div>
+<script type="module">
+// Agentation (agentation.com): click any element, write a note. The picker toggle turns it on and off.
+// It loads from esm.sh, so it needs the network. The mockup works without it. Its notes go into "Copy my picks".
+const deps = '?deps=react@18.3.1,react-dom@18.3.1';
+let lib = null, root = null;
+async function set(on, open) {
+  if (!on) { root?.unmount(); root = null; agtMsg('Off.'); return; }
+  if (root) return;
+  agtMsg('Loading from esm.sh …');
+  try {
+    lib = lib || await Promise.all([import('https://esm.sh/react@18.3.1'), import('https://esm.sh/react-dom@18.3.1/client' + deps), import('https://esm.sh/agentation@3.1.2' + deps)]);
+    const [React, { createRoot }, { Agentation }] = lib;
+    root = createRoot(document.getElementById('agentation'));
+    root.render(React.createElement(Agentation, {
+      appName: `${PRODUCT} ${VERSION} round ${ROUND}`, className: 'agt-host',
+      identifyingAttributes: ['data-area', 'data-a', 'data-st', 'data-pack', 'data-fi', 'data-x', 'data-tog'],
+      onAnnotationAdd: NOTES.set, onAnnotationUpdate: NOTES.set, onAnnotationDelete: NOTES.del, onAnnotationsClear: NOTES.clear,
+    }));
+    agtMsg('On. ⌘⇧F or the button at the bottom right of the app opens it. Then click an element and write.');
+    // After a click on the toggle, open the toolbar at once.
+    if (open) setTimeout(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'F', code: 'KeyF', metaKey: true, shiftKey: true, bubbles: true })), 250);
+  } catch (e) { root = null; agtMsg('Did not load (no network?). The mockup works without it.'); console.info('Agentation did not load.', e); }
+}
+window.AGT = { set };
+if (!shot) set(S.agt !== false); else agtMsg('');
+</script>
+</body>
+</html>

@@ -1,4 +1,5 @@
 # Stickr: mockup approval and implementation plan
+> **Superseded.** The prototype below is no longer the design candidate. Review `design/mockup-v1/index.html` and `design/mockup-v1/DECISIONS.md` instead. The technical requirements and the WhatsApp test limits below stay valid.
 The review artifact is [the interactive prototype](mockup/prototype.html). It uses 40 local sample stickers and simulates WhatsApp on an iPhone. It does not read WhatsApp, call a model, install a pack, or send a message. [The older walkthrough](mockup/walkthrough.html) is supporting context; the prototype is the current design candidate.
 ## Approval gate
 1. Review the prototype in a browser. Check the library, groups, sticker inspector, sentence sorting, new group flow, pack preview, search picker, menu, and settings in light and dark mode.
